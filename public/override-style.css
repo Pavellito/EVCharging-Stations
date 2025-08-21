@@ -1,0 +1,59 @@
+
+:root {
+  --bg-color-light: #ffffff;
+  --bg-color-dark: #111827;
+  --text-color-light: #1f2937;
+  --text-color-dark: #f9fafb;
+  --accent-color: #3b82f6;
+}
+
+body {
+  font-family: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  background-color: var(--bg-color-light);
+  color: var(--text-color-light);
+  background-image: url('/background.png');
+  background-size: cover;
+  background-position: center;
+}
+
+body.dark {
+  background-color: var(--bg-color-dark);
+  color: var(--text-color-dark);
+  background-image: none;
+}
+
+h1, h2, .station-title {
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.status-occupied {
+  background-color: #fecaca !important;
+  color: #991b1b !important;
+  font-weight: bold;
+}
+
+.status-free {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  font-weight: bold;
+}
+
+.button {
+  font-weight: 500;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  transition: background-color 0.3s ease;
+}
+
+.button:hover {
+  background-color: var(--accent-color);
+  color: white;
+}
+
+.card {
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+}
