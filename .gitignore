@@ -71,3 +71,4 @@ node_modules/
 # Local Netlify folder
 .netlify
 archive/
+build/
