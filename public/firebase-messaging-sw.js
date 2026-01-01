@@ -1,3 +1,4 @@
+/* firebase-messaging-sw.js (root) */
 importScripts("https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/9.22.0/firebase-messaging-compat.js");
 
@@ -7,20 +8,26 @@ firebase.initializeApp({
   projectId: "ev-charging-database",
   storageBucket: "ev-charging-database.appspot.com",
   messagingSenderId: "477343703649",
-  appId: "1:477343703649:web:1b16939823b701ab068020"
+  appId: "1:477343703649:web:1b16939823b701ab068020",
 });
 
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  console.log("📦 [firebase-messaging-sw.js] Received background message", payload);
+  // FCM v1 webpush puts notification under payload.notification
+  const title = payload.notification?.title || "EV Charging";
+  const body  = payload.notification?.body  || "You have an update.";
+  const link  = payload.fcmOptions?.link || payload.data?.clickUrl;
 
-  const notificationTitle = payload.notification.title || "🔔 EV Charging Reminder";
-  const notificationOptions = {
-    body: payload.notification.body || "You have an update regarding your charging station.",
+  self.registration.showNotification(title, {
+    body,
     icon: "/favicon.ico",
-    sound: "/sounds/release-reminder-friendly.mp3"
-  };
+    data: { link },
+  });
+});
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const link = event.notification?.data?.link || "https://ev-charging-application.netlify.app/";
+  event.waitUntil(clients.openWindow(link));
 });

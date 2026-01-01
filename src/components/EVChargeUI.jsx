@@ -1,29 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 /**
- * EVChargeUI.jsx — zero-dependency UI kit for your charging-station app
- * - No external imports besides React.
- * - Tailwind-first: uses only default utilities (no custom plugin required).
- * - Pure presentational components; no data fetching; no breaking side-effects.
- * - Drop-in: copy this file into your project and use components as needed.
- *
+ * EVChargeUI.jsx — EV-styled visual components (no business logic)
  * Exports:
- *  - <DesignTokens/> (optional): injects safe CSS variables for brand/colors.
- *  - <StatusChip status="free|occupied|maintenance|booking" label? />
- *  - <Countdown seconds initialSeconds onDone?>
- *  - <WaitlistRing seconds totalSeconds/initialSeconds onDone?>
- *  - <StationCard {...props}/> (see prop types below)
- *  - <SkeletonCard/>
- *  - default export: <EVChargeUIDemo/> for preview/testing.
+ *  - DesignTokens, EVBackground, HeaderBar
+ *  - StatusChip, Countdown, WaitlistRing
+ *  - StationCard (visual shell)
+ *  - default: EVChargeUIDemo (for /?ui-preview=1)
  */
 
-/** Small classnames helper */
-function cn(...parts) {
-  return parts.filter(Boolean).join(" ");
-}
+function cn(...parts) { return parts.filter(Boolean).join(" "); }
 
-/** Optional design tokens injected via <style>. Safe and scoped to :root. */
-export function DesignTokens({ brandHsl = "214 100% 47%" /* brand-blue-ish */, radius = "1rem" }) {
+export function DesignTokens({ brandHsl = "214 100% 47%", radius = "1rem" }) {
   return (
     <style>{`
       :root {
@@ -33,9 +21,6 @@ export function DesignTokens({ brandHsl = "214 100% 47%" /* brand-blue-ish */, r
         --muted: 220 9% 46%;
         --card: 0 0% 100%;
         --card-border: 0 0% 90%;
-        --success: 160 84% 39%;
-        --warning: 30 95% 55%;
-        --info: 213 94% 68%;
         --muted-bg: 0 0% 96%;
         --radius: ${radius};
       }
@@ -51,12 +36,10 @@ export function DesignTokens({ brandHsl = "214 100% 47%" /* brand-blue-ish */, r
   );
 }
 
-/** Primitive: circular dot */
 function Dot({ className }) {
   return <span className={cn("inline-block h-2.5 w-2.5 rounded-full", className)} />;
 }
 
-/** Icons (inline SVG, no external deps) */
 const IconCheck = (p) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={cn("h-4 w-4", p.className)}>
     <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -78,41 +61,16 @@ const IconCalendar = (p) => (
   </svg>
 );
 
-/** StatusChip */
 export function StatusChip({ status = "free", label }) {
   const map = {
-    free: {
-      bg: "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300",
-      dot: "bg-emerald-500 animate-pulse",
-      text: label || "Free",
-      icon: null,
-    },
-    occupied: {
-      bg: "bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300",
-      dot: "bg-amber-500",
-      text: label || "Occupied",
-      icon: <IconClock className="opacity-90" />,
-    },
-    maintenance: {
-      bg: "bg-zinc-600/15 text-zinc-700 dark:bg-zinc-400/15 dark:text-zinc-300",
-      dot: "bg-zinc-400",
-      text: label || "Maintenance",
-      icon: <IconWrench className="opacity-90" />,
-    },
-    booking: {
-      bg: "bg-sky-600/15 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300",
-      dot: "bg-sky-500",
-      text: label || "Booked",
-      icon: <IconCalendar className="opacity-90" />,
-    },
+    free:        { bg: "bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300", dot: "bg-emerald-500 animate-pulse", text: label || "Free",       icon: null },
+    occupied:    { bg: "bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300",       dot: "bg-amber-500",                    text: label || "Occupied", icon: <IconClock className="opacity-90" /> },
+    maintenance: { bg: "bg-zinc-600/15 text-zinc-700 dark:bg-zinc-400/15 dark:text-zinc-300",           dot: "bg-zinc-400",                     text: label || "Maintenance", icon: <IconWrench className="opacity-90" /> },
+    booking:     { bg: "bg-sky-600/15 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300",               dot: "bg-sky-500",                       text: label || "Booked",    icon: <IconCalendar className="opacity-90" /> },
   };
   const s = map[status] || map.free;
   return (
-    <span className={cn(
-      "inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium border",
-      s.bg,
-      "border-black/5"
-    )}>
+    <span className={cn("inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium border", s.bg, "border-black/5")}>
       <Dot className={s.dot} />
       {s.icon}
       <span>{s.text}</span>
@@ -120,7 +78,6 @@ export function StatusChip({ status = "free", label }) {
   );
 }
 
-/** Format seconds → hh:mm:ss or mm:ss */
 function formatRemaining(sec) {
   if (sec == null) return "";
   const s = Math.max(0, Math.floor(sec));
@@ -131,44 +88,22 @@ function formatRemaining(sec) {
   return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`;
 }
 
-/** Countdown (client-side only) */
 export function Countdown({ initialSeconds = 0, onDone, className, ariaLabel }) {
   const [sec, setSec] = useState(Math.max(0, Math.floor(initialSeconds)));
-  useEffect(() => {
-    setSec(Math.max(0, Math.floor(initialSeconds)));
-  }, [initialSeconds]);
-  useEffect(() => {
-    if (sec <= 0) return; 
-    const id = setInterval(() => setSec((v) => (v <= 1 ? 0 : v - 1)), 1000);
-    return () => clearInterval(id);
-  }, [sec]);
-  useEffect(() => {
-    if (sec === 0 && typeof onDone === "function") onDone();
-  }, [sec, onDone]);
-  return (
-    <span aria-live="polite" aria-label={ariaLabel} className={cn("tabular-nums", className)}>
-      {formatRemaining(sec)}
-    </span>
-  );
+  useEffect(() => { setSec(Math.max(0, Math.floor(initialSeconds))); }, [initialSeconds]);
+  useEffect(() => { if (sec <= 0) return; const id = setInterval(() => setSec(v => v <= 1 ? 0 : v - 1), 1000); return () => clearInterval(id); }, [sec]);
+  useEffect(() => { if (sec === 0 && typeof onDone === "function") onDone(); }, [sec, onDone]);
+  return <span aria-live="polite" aria-label={ariaLabel} className={cn("tabular-nums", className)}>{formatRemaining(sec)}</span>;
 }
 
-/** Waitlist ring using pure CSS conic-gradient */
 export function WaitlistRing({ initialSeconds = 0, totalSeconds, className, size = 40, onDone }) {
   const [sec, setSec] = useState(Math.max(0, Math.floor(initialSeconds)));
   const total = Math.max(totalSeconds || initialSeconds || 1, 1);
   const pct = Math.max(0, Math.min(1, sec / total));
   useEffect(() => setSec(Math.max(0, Math.floor(initialSeconds))), [initialSeconds]);
-  useEffect(() => {
-    if (sec <= 0) return; 
-    const id = setInterval(() => setSec((v) => (v <= 1 ? 0 : v - 1)), 1000);
-    return () => clearInterval(id);
-  }, [sec]);
+  useEffect(() => { if (sec <= 0) return; const id = setInterval(() => setSec(v => v <= 1 ? 0 : v - 1), 1000); return () => clearInterval(id); }, [sec]);
   useEffect(() => { if (sec === 0 && onDone) onDone(); }, [sec, onDone]);
-  const style = {
-    width: size,
-    height: size,
-    backgroundImage: `conic-gradient(hsl(var(--brand)) ${pct * 360}deg, hsl(var(--muted)) 0)`
-  };
+  const style = { width: size, height: size, backgroundImage: `conic-gradient(hsl(var(--brand)) ${pct * 360}deg, hsl(var(--muted)) 0)` };
   return (
     <div className={cn("relative inline-grid place-items-center rounded-full", className)} style={style}>
       <div className="absolute rounded-full" style={{ width: size - 8, height: size - 8, backgroundColor: "hsl(var(--card))" }} />
@@ -177,7 +112,6 @@ export function WaitlistRing({ initialSeconds = 0, totalSeconds, className, size
   );
 }
 
-/** Button primitives */
 function Button({ variant = "primary", className, children, ...rest }) {
   const base = "px-4 py-2 rounded-xl font-medium transition active:scale-[.98]";
   const styles = {
@@ -186,51 +120,38 @@ function Button({ variant = "primary", className, children, ...rest }) {
     ghost: "text-[hsl(var(--fg))] hover:bg-[hsl(var(--muted-bg))]",
     danger: "bg-red-600 text-white hover:opacity-90",
   };
-  return (
-    <button className={cn(base, styles[variant] || styles.primary, className)} {...rest}>
-      {children}
-    </button>
-  );
+  return <button className={cn(base, styles[variant] || styles.primary, className)} {...rest}>{children}</button>;
 }
 
-/** StationCard */
 export function StationCard({
   name,
-  status = "free", // 'free' | 'occupied' | 'maintenance' | 'booking'
-  nextText, // e.g., "Available until 14:30"
-  lastUpdatedText, // e.g., "Last updated 2m ago"
-  personName, // e.g., who is occupying
-  remainingSeconds, // for occupied countdown
-  confirmSeconds, // for waitlist confirm window (e.g., 300)
-  onConfirmTurn, // click to confirm it's user's turn
+  status = "free",
+  nextText,
+  lastUpdatedText,
+  personName,
+  remainingSeconds,
+  confirmSeconds,
+  onConfirmTurn,
   showImageButton,
   onViewImage,
   primaryLabel,
   onPrimary,
-  secondaryActions = [], // [{label, onClick}]
+  secondaryActions = [],
   className,
   ariaLive = true,
 }) {
-  const headerStatus = useMemo(() => {
-    return <StatusChip status={status} />;
-  }, [status]);
-
+  const sChip = useMemo(() => <StatusChip status={status} />, [status]);
   return (
-    <div className={cn(
-      "rounded-2xl bg-white/80 dark:bg-zinc-900/70 backdrop-blur shadow-sm border border-black/5",
-      className
-    )}>
-      {/* Header */}
+    <div className={cn("rounded-2xl bg-white/80 dark:bg-zinc-900/70 backdrop-blur shadow-sm border border-black/5", className)}>
       <div className="flex items-center justify-between p-4 border-b border-black/5">
         <div className="text-base font-semibold text-[hsl(var(--fg))]">{name}</div>
-        <div>{headerStatus}</div>
+        <div>{sChip}</div>
       </div>
 
-      {/* Body */}
       <div className="p-4 space-y-2 text-sm">
         {status === "occupied" && (
           <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
-            <IconClock />
+            <span className="inline-block"><IconClock /></span>
             <span className="font-medium">Remaining</span>
             <Countdown initialSeconds={remainingSeconds || 0} />
             {personName && <span className="text-zinc-500 dark:text-zinc-400">• {personName}</span>}
@@ -238,13 +159,13 @@ export function StationCard({
         )}
         {status === "free" && nextText && (
           <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-            <IconCheck />
+            <span className="inline-block"><IconCheck /></span>
             <span className="font-medium">{nextText}</span>
           </div>
         )}
         {status === "booking" && nextText && (
           <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300">
-            <IconCalendar />
+            <span className="inline-block"><IconCalendar /></span>
             <span className="font-medium">{nextText}</span>
           </div>
         )}
@@ -252,7 +173,6 @@ export function StationCard({
           <div className="text-xs text-zinc-500 dark:text-zinc-400">{lastUpdatedText}</div>
         )}
 
-        {/* Waitlist confirm state */}
         {typeof confirmSeconds === "number" && confirmSeconds > 0 && (
           <div className="mt-2 flex items-center justify-between rounded-xl border border-black/5 p-3 bg-[hsl(var(--muted-bg))]">
             <div className="flex items-center gap-3">
@@ -269,20 +189,12 @@ export function StationCard({
         )}
       </div>
 
-      {/* Footer actions */}
       <div className="p-4 flex flex-wrap gap-2">
-        {primaryLabel && (
-          <Button onClick={onPrimary}>{primaryLabel}</Button>
-        )}
-        {showImageButton && (
-          <Button variant="outline" onClick={onViewImage}>View Image</Button>
-        )}
-        {secondaryActions?.slice(0, 3).map((a, i) => (
-          <Button key={i} variant="outline" onClick={a.onClick}>{a.label}</Button>
-        ))}
+        {primaryLabel && (<Button onClick={onPrimary}>{primaryLabel}</Button>)}
+        {showImageButton && (<Button variant="outline" onClick={onViewImage}>View Image</Button>)}
+        {secondaryActions?.slice(0, 3).map((a, i) => (<Button key={i} variant="outline" onClick={a.onClick}>{a.label}</Button>))}
       </div>
 
-      {/* Accessibility live area */}
       {ariaLive && (
         <span className="sr-only" aria-live="polite">
           Station {name} status {status} {remainingSeconds ? `with ${formatRemaining(remainingSeconds)} remaining` : ""}
@@ -292,39 +204,58 @@ export function StationCard({
   );
 }
 
-/** Skeleton card for loading */
-export function SkeletonCard() {
+/** EV-themed background + header **/
+export function EVBackground({ children, backgroundUrl, intensity = 0.55, showGrid = true }) {
   return (
-    <div className="rounded-2xl bg-white/80 dark:bg-zinc-900/70 backdrop-blur shadow-sm border border-black/5 overflow-hidden">
-      <div className="p-4 border-b border-black/5 flex items-center justify-between">
-        <div className="h-4 w-40 bg-black/10 dark:bg-white/10 rounded animate-pulse" />
-        <div className="h-7 w-28 bg-black/10 dark:bg-white/10 rounded-full animate-pulse" />
-      </div>
-      <div className="p-4 space-y-3">
-        <div className="h-4 w-56 bg-black/10 dark:bg-white/10 rounded animate-pulse" />
-        <div className="h-3 w-40 bg-black/10 dark:bg-white/10 rounded animate-pulse" />
-      </div>
-      <div className="p-4 flex gap-2">
-        <div className="h-10 w-32 bg-black/10 dark:bg-white/10 rounded-xl animate-pulse" />
-        <div className="h-10 w-28 bg-black/10 dark:bg-white/10 rounded-xl animate-pulse" />
+    <div className="relative min-h-screen">
+      {backgroundUrl && (
+        <img src={backgroundUrl} alt="bg" className="absolute inset-0 h-full w-full object-cover" />
+      )}
+      <div className="absolute inset-0" style={{
+        background:
+          "radial-gradient(1200px 600px at 20% 0%, hsla(213, 100%, 60%, 0.35), transparent)," +
+          "radial-gradient(1000px 500px at 80% 100%, hsla(160, 100%, 40%, 0.25), transparent)",
+        opacity: intensity,
+      }}/>
+      {showGrid && (
+        <div className="absolute inset-0 opacity-20" style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,.04) 1px, transparent 1px)," +
+            "linear-gradient(to bottom, rgba(255,255,255,.04) 1px, transparent 1px)",
+          backgroundSize: "32px 32px",
+        }}/>
+      )}
+      <div className="relative">{children}</div>
+    </div>
+  );
+}
+
+export function HeaderBar({ logoUrl = "/logo.jpeg", title = "EV Charging Stations", right }) {
+  return (
+    <div className="mx-auto max-w-6xl px-4 pt-6">
+      <div className="rounded-2xl border border-black/5 bg-white/80 dark:bg-zinc-900/70 backdrop-blur shadow-sm">
+        <div className="flex items-center justify-between p-4">
+          <div className="flex items-center gap-3">
+            {logoUrl && <img src={logoUrl} alt="logo" className="h-10 w-10 rounded" />}
+            <h1 className="text-lg font-semibold text-[hsl(var(--fg))]">{title}</h1>
+          </div>
+          <div className="flex items-center gap-2">{right}</div>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Demo for preview — safe to delete */
+/** Demo preview **/
 export default function EVChargeUIDemo() {
   const [occupiedLeft, setOccupiedLeft] = useState(90);
-  useEffect(() => {
-    const id = setInterval(() => setOccupiedLeft((v) => (v <= 0 ? 0 : v - 1)), 1000);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => { const id = setInterval(() => setOccupiedLeft(v => v <= 0 ? 0 : v - 1), 1000); return () => clearInterval(id); }, []);
 
   return (
-    <div className="min-h-screen bg-[hsl(var(--bg))] text-[hsl(var(--fg))] p-6">
+    <EVBackground>
       <DesignTokens />
-
-      <div className="mx-auto max-w-6xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <HeaderBar />
+      <div className="mx-auto max-w-6xl p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <StationCard
           name="Public Station 1"
           status="free"
@@ -336,7 +267,6 @@ export default function EVChargeUIDemo() {
           onViewImage={() => alert("Open image modal")}
           secondaryActions={[{ label: "Join Waitlist", onClick: () => alert("Join") }]}
         />
-
         <StationCard
           name="Public Station 2"
           status="occupied"
@@ -347,7 +277,6 @@ export default function EVChargeUIDemo() {
           onPrimary={() => alert("Mark Free")}
           secondaryActions={[{ label: "Notify Next", onClick: () => alert("Notify") }]}
         />
-
         <StationCard
           name="Dudi Station"
           status="booking"
@@ -358,7 +287,6 @@ export default function EVChargeUIDemo() {
           onPrimary={() => alert("Cancel")}
           secondaryActions={[{ label: "Available Dates", onClick: () => alert("Calendar") }]}
         />
-
         <StationCard
           name="Emanuel Station"
           status="maintenance"
@@ -366,9 +294,7 @@ export default function EVChargeUIDemo() {
           primaryLabel="Notify Admin"
           onPrimary={() => alert("Admin notified")}
         />
-
-        <SkeletonCard />
       </div>
-    </div>
+    </EVBackground>
   );
 }

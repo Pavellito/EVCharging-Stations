@@ -1,682 +1,218 @@
-import React, { useEffect, useState } from "react";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { getMessaging, onMessage } from "firebase/messaging";
-
-import { initializeApp } from "firebase/app";
-import { firebaseConfig } from "../firebase";
-
-import { doc, updateDoc, collection, getDocs } from "firebase/firestore";
-import { db } from "../firebase";
+import React, { useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+import { useStationLogic } from "../hooks/useStationLogic";
+import { GlassCard } from "./ui/GlassCard";
+import { ProgressRing } from "./ui/ProgressRing";
 
-const notifyTeams = async ({ stationId, status, user, duration }) => {
-  try {
-    const response = await fetch("https://firestore-teams-notifier.onrender.com/notify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stationId, status, user, duration }),
-    });
-
-    if (!response.ok) {
-      console.error("❌ Teams notification failed:", await response.text());
-    } else {
-      console.log("✅ Teams notification sent.");
-    }
-  } catch (error) {
-    console.error("❌ Error sending Teams notification:", error);
-  }
-};
+// Icons (Simple inline SVG for now)
+const IconClock = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
+const IconUser = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>);
+const IconCalendar = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>);
 
 const StationCard = ({ station, user }) => {
-  const [status, setStatus] = useState(station.status);
-  const userName = user.name;
-  const [elapsed, setElapsed] = useState(0);
+  const {
+    status,
+    expectedDuration,
+    timestamp,
+    booking,
+    waitingList,
+    elapsed,
+    countdown,
+    joinedDuration,
+    audioEnabled,
+    handleStatusChange,
+    handleBookingSubmit,
+    handleCancelBooking,
+    handleJoinWaitingList,
+    handleLeaveWaitingList,
+    handleConfirmTurn,
+    toggleAudio
+  } = useStationLogic(station, user);
+
+  // Local UI state for modals
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [expectedDuration, setExpectedDuration] = useState(station.duration || 0);
-  const [timestamp, setTimestamp] = useState(station.timestamp || null);
-  const [booking, setBooking] = useState(station.booking || null);
-  const [waitingList, setWaitingList] = useState(station.waitingList || []);
-  const [allBookings, setAllBookings] = useState([]);
-  const [countdown, setCountdown] = useState(null);
 
-  const app = initializeApp(firebaseConfig);
-  const functions = getFunctions(app);
-  const sendOverdueAlert = httpsCallable(functions, "sendOverdueAlert");
-  const messaging = getMessaging();
-  onMessage(messaging, (payload) => {
-    console.log("🔔 Foreground FCM message received:", payload);
-    if (audioEnabled && document.visibilityState === "visible") {
-      const sound = new Audio("/sounds/release-reminder-friendly.mp3");
-      sound.play().catch(e => console.warn("Foreground sound blocked:", e));
-    }
-  });
-
-
-
-const [joinedDuration, setJoinedDuration] = useState(0);
-
-// ⏳ Track waiting duration
-useEffect(() => {
-  let timer;
-  const current = waitingList.find(entry => entry.name === userName);
-  if (current?.joinedAt) {
-    timer = setInterval(() => {
-      const seconds = Math.floor((Date.now() - current.joinedAt) / 1000);
-      setJoinedDuration(seconds);
-    }, 1000);
-  }
-  
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
-
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
-
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
-
-
-  return () => clearInterval(timer);
-}, [waitingList, userName]);
-
-  const [overdueNotified, setOverdueNotified] = useState(false);
-  const [lastOverdueNotifiedAt, setLastOverdueNotifiedAt] = useState(0);
-  // ⏹️ Removed lastWaitingReminderAt state
-const [audioEnabled, setAudioEnabled] = useState(() => {
-    return localStorage.getItem("audio") !== "false";
-  });
-  const [showPlayer, setShowPlayer] = useState(() => {
-    const saved = localStorage.getItem("showPlayer");
-    return saved !== "false";
-  });
-
-  useEffect(() => {
-  if (status !== "Occupied" || station.user !== userName || !expectedDuration || !timestamp) return;
-
-  const interval = setInterval(() => {
-    const currentTime = Date.now();
-    const elapsedSeconds = Math.floor((currentTime - timestamp) / 1000);
-    setElapsed(elapsedSeconds);
-    const isOverdue = elapsedSeconds > expectedDuration * 60;
-
-    if (isOverdue && currentTime - lastOverdueNotifiedAt >= 300000) {
-      notifyTeams({
-        stationId: station.id,
-        status: "Overdue",
-        user: userName,
-        duration: expectedDuration,
-        message: `⏰ ${userName} is overdue at ${station.name}. Expected time exceeded.`,
-      });
-      setLastOverdueNotifiedAt(currentTime);
-      console.log("Overdue notification sent at", new Date(currentTime).toLocaleTimeString());
-    }
-  }, 1000);
-
-  return () => clearInterval(interval);
-}, [status, station.user, userName, expectedDuration, timestamp, lastOverdueNotifiedAt]);
-
-  useEffect(() => {
-    const fetchBookings = async () => {
-      const querySnapshot = await getDocs(collection(db, "stations"));
-      const bookings = [];
-      querySnapshot.forEach(doc => {
-        const data = doc.data();
-        if (data.booking) {
-          bookings.push({ stationName: data.name, ...data.booking });
-        }
-      });
-      setAllBookings(bookings);
-    };
-
-    fetchBookings();
-  }, [showBooking]);
-
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const first = waitingList[0];
-      if (first?.notifiedAt && !first.confirmed) {
-        const expiresIn = 300 - Math.floor((Date.now() - first.notifiedAt) / 1000);
-        setCountdown(expiresIn > 0 ? expiresIn : 0);
-      } else {
-        setCountdown(null);
-      }
-    }, 1000);
-    
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
-
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
-
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
-
-
-  return () => clearInterval(interval);
-  }, [waitingList]);
-
-  useEffect(() => {
-    let interval;
-    const first = waitingList[0];
-    if (first?.notifiedAt && !first.confirmed && first.name === userName) {
-      interval = setInterval(() => {
-        if (audioEnabled) {
-          const sound = (() => { const el = document.getElementById(`confirm-audio-${station.id}`); if (el) { el.pause(); el.currentTime = 0; el.play().catch(err => console.warn('Audio blocked:', err)); } })();
-          sound.play().catch(e => console.warn('Audio blocked by browser:', e));
-        }
-      }, 30000); // every 30 seconds
-    }
-    
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
-
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
-
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
-
-
-  return () => clearInterval(interval);
-  }, [waitingList, userName]);
-
-// 🔊 Reminder for users in waiting list who are first
-useEffect(() => {
-  let interval;
-  const first = waitingList[0];
-  if (first?.notifiedAt && !first.confirmed && first.name === userName && audioEnabled) {
-    interval = setInterval(() => {
-      const sound = (() => { const el = document.getElementById(`confirm-audio-${station.id}`); if (el) { el.pause(); el.currentTime = 0; el.play().catch(err => console.warn('Audio blocked:', err)); } })();
-      sound.play().catch(e => console.warn('Audio blocked:', e));
-    }, 300000); // every 5 minutes
-  }
-  
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
-
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
-
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
-
-
-  return () => clearInterval(interval);
-}, [waitingList, userName, audioEnabled]);
-
-// 🔊 Reminder for overdue occupied user
-useEffect(() => {
-  let interval;
-  const overdue = status === "Occupied" && userName === station.user &&
-    expectedDuration > 0 && timestamp &&
-    ((Date.now() - timestamp) / 1000 > expectedDuration * 60);
-
-  if (overdue && audioEnabled) {
-    interval = setInterval(() => {
-      const sound = (() => { const el = document.getElementById(`overdue-audio-${station.id}`); if (el) { el.pause(); el.currentTime = 0; el.play().catch(err => console.warn('Audio blocked:', err)); } })();
-      sound.play().catch(e => console.warn('Audio blocked:', e));
-    }, 300000); // every 5 minutes
-  }
-
-  
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
-
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
-
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
-
-
-  return () => clearInterval(interval);
-}, [status, expectedDuration, timestamp, userName, station.user, audioEnabled]);
-
-
-
-
-  const handleStatusChange = async (newStatus) => {
-    if (newStatus === "Free" && station.user && station.user !== userName) {
-      alert("Only the user who occupied this station can mark it as Free.");
-      return;
-    }
-
-    let duration = 0;
-    if (newStatus === "Occupied") {
-      const hours = prompt("Expected remaining time in HOURS:");
-      if (!hours || isNaN(hours)) return;
-      duration = parseFloat(hours) * 60;
-    }
-
-    const newTimestamp = newStatus === "Occupied" ? Date.now() : null;
-
-    setStatus(newStatus);
-    setTimestamp(newTimestamp);
-    setExpectedDuration(duration);
-
-    const docRef = doc(db, "stations", station.id);
-    const updatePayload = {
-      status: newStatus,
-      user: newStatus === "Occupied" ? userName : "",
-      timestamp: newTimestamp,
-      duration,
-    };
-
-    // ✅ Notify next-in-line if station becomes free and waiting list exists
-    if (newStatus === "Free" && waitingList.length > 0) {
-      const nextUp = {
-        ...waitingList[0],
-        notifiedAt: Date.now(),
-        confirmed: false,
-      };
-
-      const updatedList = [nextUp, ...waitingList.slice(1)].map((entry, index) => {
-        if (index !== 0) {
-          const { notifiedAt, confirmed, ...rest } = entry;
-          return rest;
-        }
-        return entry;
-      });
-
-
-useEffect(() => {
-  const isOverdue =
-    status === "Occupied" &&
-    station.user === userName &&
-    expectedDuration > 0 &&
-    elapsed > expectedDuration * 60;
-
-  if (isOverdue && !overdueNotified) {
-    notifyTeams({
-      stationId: station.id,
-      status: "Overdue",
-      user: userName,
-      duration: expectedDuration,
-      message: `${userName} is overdue at ${station.name}. Expected time exceeded.`,
-    });
-    setOverdueNotified(true);
-        setLastOverdueNotifiedAt(Date.now());
-  }
-
-  if (!isOverdue && overdueNotified) {
-    setOverdueNotified(false);
-  }
-}, [elapsed, status, station.user, userName, expectedDuration, overdueNotified]);
-
-
-
-
-      updatePayload.waitingList = updatedList;
-      setWaitingList(updatedList);
-
-      // 📨 Send structured notification message for NextUp
-      await notifyTeams({
-        stationId: station.id,
-        status: "NextUp",
-        user: nextUp.name,
-        duration: 0,
-        message: `Hi ${nextUp.name}, it's your turn at ${station.name}. You have 5 minutes to confirm.`
-      });
-    }
-
-    await updateDoc(docRef, updatePayload);
-
-    await notifyTeams({
-      stationId: station.id,
-      status: newStatus,
-      user: userName || "EV Charging Admin",
-      duration,
-    });
-  };
-
-  const handleBookingSubmit = async () => {
-    const docRef = doc(db, "stations", station.id);
-    const bookingInfo = {
-      user: userName,
-      time: selectedDate.toISOString(),
-    };
-
-    await updateDoc(docRef, { booking: bookingInfo });
-    setBooking(bookingInfo);
-    setShowBooking(false);
-    alert(`Booking confirmed for ${selectedDate.toString()}`);
-  };
-
-  const handleCancelBooking = async () => {
-    const confirmCancel = window.confirm("Are you sure you want to cancel your booking?");
-    if (!confirmCancel) return;
-
-    const docRef = doc(db, "stations", station.id);
-    await updateDoc(docRef, { booking: null });
-    setBooking(null);
-
-    await notifyTeams({
-      stationId: station.id,
-      status: "BookingCancelled",
-      user: userName,
-    });
-  };
-
-  const handleJoinWaitingList = async () => {
-    if (!userName || typeof userName !== "string" || !userName.trim()) {
-      return alert("Please log in with your name.");
-    }
-    if (waitingList.some(entry => entry.name === userName)) {
-      return alert("Already in waiting list.");
-    }
-
-    const entry = { name: userName, joinedAt: Date.now() };
-    const updatedList = [...waitingList, entry];
-    const ref = doc(db, "stations", station.id);
-
-    await updateDoc(ref, { waitingList: updatedList });
-    setWaitingList(updatedList);
-    await notifyTeams({ stationId: station.id, status: "Waiting", user: userName });
-  };
-
-  const handleLeaveWaitingList = async () => {
-    const updatedList = waitingList.filter(entry => entry.name !== userName);
-    const ref = doc(db, "stations", station.id);
-
-    await updateDoc(ref, { waitingList: updatedList });
-    setWaitingList(updatedList);
-    await notifyTeams({ stationId: station.id, status: "LeftWaiting", user: userName });
-  };
-
+  // Derived UI values
+  const isOccupied = status === "Occupied";
   const isBookingStation = ["Dudi Station", "Emanuel Station", "Shadi Station", "Yaniv Braver Station"].includes(station.name?.trim());
   const isWaitingListEnabled = ["Station26", "Station27", "Yaniv Braver Station", "Shadi Station"].includes(station.name?.trim());
+  const meOnWaitlist = Array.isArray(waitingList) && waitingList.some(e => e.name === (user?.name || ""));
 
-  
-{joinedDuration > 0 && waitingList.some(entry => entry.name === userName) && (
-  <div className="mt-2 p-2 bg-blue-100 text-center text-blue-900 font-bold rounded">
-    ⌛ You joined the waiting list {Math.floor(joinedDuration / 60)}m {joinedDuration % 60}s ago.
-  </div>
-)}
+  // Progress Ring Data
+  let progress = 0;
+  let remainingText = "";
+  if (isOccupied && expectedDuration > 0) {
+    const totalSeconds = expectedDuration * 60;
+    progress = Math.min(100, (elapsed / totalSeconds) * 100);
+    const remainingSec = Math.max(0, totalSeconds - elapsed);
+    const m = Math.floor(remainingSec / 60);
+    remainingText = `${m} min`;
+  }
 
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && station.user === userName && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ Your estimated time is over. Please release the station.
-  </div>
-)}
+  // Status Colors
+  const statusColor =
+    status === "Free" ? "text-emerald-500" :
+      status === "Occupied" ? "text-red-500" :
+        status === "Booking" ? "text-blue-500" : "text-gray-500";
 
-{waitingList.length > 0 && waitingList[0]?.name === userName && !waitingList[0]?.confirmed && (
-  <div className="mt-2 p-2 bg-yellow-100 text-center text-yellow-800 font-bold rounded">
-    🚗 You're first in line. Station will be free soon. Get ready to confirm!
-  </div>
-)}
+  const statusDot =
+    status === "Free" ? "bg-emerald-500" :
+      status === "Occupied" ? "bg-red-500" :
+        status === "Booking" ? "bg-blue-500" : "bg-gray-500";
 
+  return (
+    <GlassCard className="flex flex-col h-full justify-between group">
+      {/* Audio Elements */}
+      <audio id={`overdue-audio-${station.id}`} src="/sounds/release-reminder-friendly.mp3" preload="auto" />
+      <audio id={`confirm-audio-${station.id}`} src="/sounds/confirm-reminder-gentle.mp3" preload="auto" />
 
-  
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const first = waitingList[0];
-      if (
-        first?.name === userName &&
-        !first.confirmed &&
-        audioEnabled &&
-        Date.now() - lastWaitingReminderAt > 300000 // every 5 mins
-      ) {
-        console.log("🔔 Repeating Teams reminder for first-in-line:", userName);
-        notifyTeams({
-          stationId: station.id,
-          status: "WaitingReminder",
-          user: userName,
-          duration: 0,
-          message: `🔔 ${userName}, you are still first in line at ${station.name}. Please confirm if you're ready.`
-        });
-        setLastWaitingReminderAt(Date.now());
-      }
-    }, 30000); // check every 30s
-
-    return () => clearInterval(interval);
-  }, [waitingList, userName, audioEnabled, lastWaitingReminderAt]);
-
-
-return (
-    <div className="bg-white rounded-xl shadow p-4">
-      
-      
-<audio id={`overdue-audio-${station.id}`} src="/sounds/release-reminder-friendly.mp3" preload="auto" />
-<audio id={`confirm-audio-${station.id}`} src="/sounds/confirm-reminder-gentle.mp3" preload="auto" />
-
-
-      
-      
-      
-      <div className="text-right text-xs mb-1 flex items-center justify-end gap-3">
-        <label className="flex items-center gap-1 text-black dark:text-white">
-          <input
-            type="checkbox"
-            checked={audioEnabled}
-            onChange={(e) => {
-              setAudioEnabled(e.target.checked);
-              localStorage.setItem("audio", e.target.checked);
-            }}
-          />
-          <span className="text-sm">Alert Sound</span>
-        </label>
-      </div>
-    
-    
-    
-    
-
-      <h2 className="font-bold text-xl mb-2 text-center text-black dark:text-white">{station.name || "Unnamed Station"}</h2>
-
-      <div className={`mb-2 p-2 rounded ${status === "Free" ? "bg-green-200 text-black" : "bg-red-200 text-black dark:text-white"} pulse-status`}>
-  <strong>Status:</strong> {status}
-  {status === "Occupied" && station.user && (
-    <span>
-      {" ("}
-      <span className={station.user === userName ? "font-bold text-black dark:text-white" : "text-black dark:text-white"}>
-        {station.user}
-      </span>
-      {")"}
-    </span>
-  )}
-</div>
-
-{/* ⏰ Overdue Banner for Everyone */}
-{status === "Occupied" && expectedDuration > 0 && elapsed > expectedDuration * 60 && (
-  <div className="mt-2 p-2 bg-red-100 dark:bg-red-700 text-center text-black dark:text-white font-bold rounded">
-    ⏰ <strong>{station.user}</strong> is overdue. Estimated time exceeded. Please release the station.
-  </div>
-)}
-
-{/* ⏱ Elapsed Time */}
-{status === "Occupied" && (
-  <>
-    <div className="text-sm text-gray-600 mb-1">
-      ⏱ {Math.floor(elapsed / 3600)}h {(elapsed % 3600 / 60).toFixed(0)}m {(elapsed % 60)}s
-    </div>
-    <div className="text-xs text-gray-500">
-      ⏳ Expected: {(expectedDuration / 60).toFixed(1)} hour{expectedDuration >= 120 ? "s" : ""}
-    </div>
-  </>
-)}
-
-      {status === "Occupied" && (
-        <>
-          <div className="text-sm text-gray-600 mb-1">
-            ⏱ {Math.floor(elapsed / 3600)}h {(elapsed % 3600 / 60).toFixed(0)}m {(elapsed % 60)}s
+      {/* Header */}
+      <div className="flex justify-between items-start mb-4">
+        <div>
+          <h2 className="text-xl font-bold text-gray-800 tracking-tight">{station.name}</h2>
+          <div className="flex items-center gap-2 mt-1">
+            <span className={`h-2.5 w-2.5 rounded-full ${statusDot} animate-pulse shadow-[0_0_8px_currentColor]`}></span>
+            <span className={`text-sm font-medium ${statusColor} uppercase tracking-wider`}>{status}</span>
           </div>
-          <div className="text-xs text-gray-500">
-            ⏳ Expected: {(expectedDuration / 60).toFixed(1)} hour{expectedDuration >= 120 ? "s" : ""}
-          </div>
-        </>
-      )}
-
-      {booking && (
-        <div className="mt-2 text-sm text-blue-700 bg-blue-100 p-2 rounded">
-          <strong>🗓 Available for parking until:</strong><br />
-          {new Date(booking.time).toLocaleString()}
-          {booking.user === userName && (
-            <button
-              onClick={handleCancelBooking}
-              className="mt-2 bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition"
-            >
-              Cancel Booking
-            </button>
-          )}
         </div>
-      )}
 
-      {waitingList.length > 0 && (
-        <div className="mt-2 text-sm text-black dark:text-white bg-yellow-100 dark:bg-yellow-700 p-3 rounded space-y-2">
-          <strong className="block mb-2">🕒 Waiting List:</strong>
-          {waitingList.map((entry, idx) => (
-            <div
-              key={idx}
-              className={`flex justify-between items-center p-2 border rounded ${entry.name === userName ? "bg-yellow-200 font-semibold" : "bg-white"}`}
-            >
-              <span className="text-black dark:text-white">#{idx + 1} {entry.name || "Unknown"}{entry.name === userName ? " (You)" : ""}</span>
-              
-{entry.notifiedAt && !entry.confirmed ? (
-  entry.name === userName ? (
-    <div className="flex gap-2 items-center">
-      <span className="text-red-600 font-bold">{Math.floor(countdown / 60)}m {countdown % 60}s</span>
-      <button
-        onClick={handleConfirmTurn}
-        className="bg-green-500 text-white px-2 py-1 rounded text-xs hover:bg-green-600"
-      >
-        Confirm
-      </button>
-    </div>
-  ) : (
-    <span>⏳ Awaiting confirmation</span>
-  )
-) : (
-  <span>⏳ Joined</span>
-)}
+        {/* Toggle Audio */}
+        <button
+          onClick={() => toggleAudio(!audioEnabled)}
+          className={`p-2 rounded-full transition-colors ${audioEnabled ? 'text-blue-500 bg-blue-50' : 'text-gray-400 hover:text-gray-600'}`}
+          title="Toggle Notifications"
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={audioEnabled ? "M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" : "M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"} /></svg>
+        </button>
+      </div>
 
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col items-center justify-center py-6">
+        {isOccupied ? (
+          <div className="relative">
+            <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-700">
+              <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
+              <span className="text-xs text-gray-400">remaining</span>
             </div>
-          ))}
-
-          {waitingList.some(entry => entry.name === userName) && (
+            {station.user && (
+              <div className="mt-4 flex items-center gap-2 text-sm text-gray-600 bg-gray-50 px-3 py-1 rounded-full">
+                <IconUser className="w-4 h-4" />
+                <span className="font-medium truncate max-w-[120px]">{station.user}</span>
+              </div>
+            )}
+          </div>
+        ) : status === 'Booking' && booking ? (
+          <div className="text-center">
+            <div className="bg-blue-50 p-4 rounded-full inline-flex mb-4 text-blue-500">
+              <IconCalendar className="w-8 h-8" />
+            </div>
+            <div className="text-lg font-medium text-gray-800">Booked by {booking.user}</div>
+            <div className="text-sm text-gray-500 mt-1">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+          </div>
+        ) : (
+          <div className="text-center">
             <button
-              className="mt-3 w-full bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition"
-              onClick={handleLeaveWaitingList}
+              onClick={() => handleStatusChange("Occupied")}
+              className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-gray-900 rounded-lg bg-gradient-to-br from-teal-300 to-lime-300 group-hover:from-teal-300 group-hover:to-lime-300 focus:ring-4 focus:outline-none focus:ring-lime-200"
             >
-              Leave Waiting List
+              <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-white rounded-md group-hover:bg-opacity-0 font-bold text-lg">
+                Start Charging
+              </span>
             </button>
-          )}
-        </div>
-      )}
-
-      <div className="flex gap-2 flex-wrap mt-2">
-        <button className="bg-green-300 px-3 py-1 rounded" onClick={() => handleStatusChange("Free")}>Free</button>
-        <button className="bg-red-300 px-3 py-1 rounded" onClick={() => handleStatusChange("Occupied")}>Occupied</button>
-
-        {isWaitingListEnabled && (
-          <button className="bg-yellow-300 px-3 py-1 rounded" onClick={handleJoinWaitingList}>
-            Join Waiting List
-          </button>
-        )}
-
-        {isBookingStation && (
-          <button className="bg-blue-300 px-3 py-1 rounded" onClick={() => setShowBooking(true)}>
-            Available for Parking dates
-          </button>
+            <p className="text-xs text-gray-400 mt-2">Available for immediate use</p>
+          </div>
         )}
       </div>
 
+      {/* Footer / Actions */}
+      <div className="mt-4 space-y-2">
+        {/* Waitlist Section */}
+        {isWaitingListEnabled && (
+          <div className="bg-gray-50/50 rounded-xl p-3 border border-gray-100">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-xs font-semibold text-gray-500 uppercase">Waitlist ({waitingList.length})</span>
+              {meOnWaitlist ? (
+                <button onClick={handleLeaveWaitingList} className="text-xs text-red-500 font-medium hover:underline">Leave</button>
+              ) : (
+                <button onClick={handleJoinWaitingList} className="text-xs text-blue-500 font-medium hover:underline">Join</button>
+              )}
+            </div>
+            {waitingList.length > 0 && (
+              <div className="flex -space-x-2 overflow-hidden py-1">
+                {waitingList.slice(0, 5).map((u, i) => (
+                  <div key={i} title={u.name} className="inline-block h-6 w-6 rounded-full bg-white ring-2 ring-white flex items-center justify-center text-[10px] font-bold text-gray-600 bg-gray-200">
+                    {u.name.charAt(0)}
+                  </div>
+                ))}
+              </div>
+            )}
+            {/* Confirmation Action for first user */}
+            {countdown !== null && countdown > 0 && waitingList[0]?.name === user?.name && !waitingList[0]?.confirmed && (
+              <div className="mt-2 animate-bounce">
+                <button onClick={handleConfirmTurn} className="w-full py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg font-medium shadow-lg transition-transform transform active:scale-95">
+                  Confirm Turn ({Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Primary Action Button Bar */}
+        <div className="grid grid-cols-2 gap-2">
+          {isOccupied && (
+            <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-sm font-medium shadow-sm transition-all">
+              Stop Charging
+            </button>
+          )}
+          {isBookingStation && (
+            <button onClick={() => setShowBooking(true)} className="py-2 px-4 bg-white/50 border border-gray-200 hover:bg-white text-gray-600 rounded-xl text-xs font-medium shadow-sm">
+              Calendar
+            </button>
+          )}
+          {status === 'Booking' && (
+            <button onClick={handleCancelBooking} className="py-2 px-4 bg-red-50 border border-red-100 hover:bg-red-100 text-red-600 rounded-xl text-xs font-medium shadow-sm">
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Modals */}
       {showBooking && (
-        <div className="fixed top-0 left-0 w-full h-full bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-xl w-96 shadow-xl">
-            <h3 className="text-lg font-semibold mb-2">Select a Booking Time</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Book a Time</h3>
             <DatePicker
               selected={selectedDate}
-              onChange={(date) => setSelectedDate(date)}
+              onChange={(d) => setSelectedDate(d)}
               showTimeSelect
               timeFormat="HH:mm"
               timeIntervals={15}
               dateFormat="MMMM d, yyyy h:mm aa"
-              className="w-full p-2 border rounded"
+              className="w-full p-3 border border-gray-200 rounded-xl mb-6 focus:ring-2 focus:ring-blue-500 outline-none"
             />
-            <div className="mt-4 flex gap-2 justify-end">
-              <button className="px-4 py-2 bg-green-500 text-white rounded" onClick={handleBookingSubmit}>
-                Book
-              </button>
-              <button className="px-4 py-2 bg-red-400 text-white rounded" onClick={() => setShowBooking(false)}>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setShowBooking(false)}
+                className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
+              >
                 Cancel
+              </button>
+              <button
+                onClick={() => { handleBookingSubmit(selectedDate); setShowBooking(false); }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-lg shadow-blue-500/30 transition-all"
+              >
+                Confirm Booking
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </GlassCard>
   );
 };
 
 export default StationCard;
-
-
-
-  const handleConfirmTurn = async () => {
-    const updatedList = waitingList.map((entry, idx) => {
-      if (idx === 0 && entry.name === userName) {
-        return { ...entry, confirmed: true };
-      }
-      return entry;
-    });
-
-    const ref = doc(db, "stations", station.id);
-    await updateDoc(ref, { waitingList: updatedList });
-    setWaitingList(updatedList);
-
-    await notifyTeams({
-      stationId: station.id,
-      status: "ConfirmedTurn",
-      user: userName,
-      duration: 0,
-      message: `${userName} has confirmed their turn at ${station.name}.`
-    });
-  };
