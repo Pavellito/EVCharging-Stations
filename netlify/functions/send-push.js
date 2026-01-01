@@ -1,20 +1,12 @@
 // netlify/functions/send-push.js
-import admin from "firebase-admin";
+const admin = require("firebase-admin");
 
-let app;
 if (!admin.apps.length) {
-  app = admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-    }),
-  });
-} else {
-  app = admin.app();
+  const serviceAccount = require("./_serviceAccount.json");
+  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
 }
 
-export async function handler(event) {
+exports.handler = async (event) => {
   try {
     if (event.httpMethod !== "POST") {
       return { statusCode: 405, body: "Method Not Allowed" };
@@ -41,4 +33,4 @@ export async function handler(event) {
     console.error(e);
     return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
   }
-}
+};
