@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { notifyTeams } from "../utils/teams";
+import { sendPush } from "../utils/push";
 
 export const useStationLogic = (station, user) => {
     const userName = user?.name || "";
@@ -49,6 +50,11 @@ export const useStationLogic = (station, user) => {
                     duration: expectedDuration,
                     message: `⏰ ${station.user} is overdue at ${station.name}.`,
                 });
+                sendPush({
+                    topic: `user-${station.user}`,
+                    title: "Charging Overdue",
+                    body: `Your charging session at ${station.name} is overdue!`
+                });
                 setLastOverdueNotifiedAt(now);
             }
         }, 1000);
@@ -94,6 +100,11 @@ export const useStationLogic = (station, user) => {
                     user: userName,
                     duration: 0,
                     message: `🔔 ${userName}, you are still first in line at ${station.name}. Please confirm if you're ready.`,
+                });
+                sendPush({
+                    topic: `user-${userName}`,
+                    title: "Still Waiting?",
+                    body: `You are first in line at ${station.name}. Please confirm!`
                 });
                 setLastWaitingReminderAt(Date.now());
             }
@@ -143,6 +154,11 @@ export const useStationLogic = (station, user) => {
                 user: nextUp.name,
                 duration: 0,
                 message: `Hi ${nextUp.name}, it's your turn at ${station.name}. You have 5 minutes to confirm.`,
+            });
+            sendPush({
+                topic: `user-${nextUp.name}`,
+                title: "It's Your Turn!",
+                body: `You can now charge at ${station.name}. You have 5 minutes to confirm.`
             });
         }
 

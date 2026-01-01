@@ -11,14 +11,13 @@ exports.handler = async (event) => {
     if (event.httpMethod !== "POST") {
       return { statusCode: 405, body: "Method Not Allowed" };
     }
-    const { token, title, body, clickUrl, data } = JSON.parse(event.body || "{}");
+    const { token, topic, title, body, clickUrl, data } = JSON.parse(event.body || "{}");
 
-    if (!token || typeof token !== "string") {
-      return { statusCode: 400, body: JSON.stringify({ error: "Missing token" }) };
+    if (!token && !topic) {
+      return { statusCode: 400, body: JSON.stringify({ error: "Missing token or topic" }) };
     }
 
     const msg = {
-      token,
       notification: { title: title || "EV Charging", body: body || "Update" },
       webpush: {
         fcmOptions: clickUrl ? { link: clickUrl } : undefined,
@@ -26,6 +25,9 @@ exports.handler = async (event) => {
       },
       data: data || {},
     };
+
+    if (token) msg.token = token;
+    if (topic) msg.topic = topic;
 
     const id = await admin.messaging().send(msg);
     return { statusCode: 200, body: JSON.stringify({ id }) };
