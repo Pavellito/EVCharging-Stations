@@ -4,6 +4,8 @@ import { db } from "./firebase";
 import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc } from "firebase/firestore";
 import "./App.css";
 import { initPush } from "./pushClient";
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 const App = () => {
   const [stations, setStations] = useState([]);
@@ -102,8 +104,20 @@ const App = () => {
           >
             Reset All
           </button>
+          <button
+            onClick={() => {
+              Notification.requestPermission().then(perm => {
+                if (perm === 'granted') new Notification("Test", { body: "If you see this, notifications work!" });
+                else alert("Notifications not granted");
+              });
+            }}
+            className="ml-2 text-xs text-blue-500 hover:text-blue-700 font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition-colors"
+          >
+            Test Push
+          </button>
         </div>
       </header>
+      <ToastContainer />
 
       {/* Main Grid */}
       <main className="max-w-7xl mx-auto p-6 sm:px-6 lg:px-8">
