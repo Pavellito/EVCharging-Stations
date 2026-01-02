@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import StationCard from "./components/StationCard";
+import { AnalyticsModal } from "./components/AnalyticsModal";
+import { MapModal } from "./components/MapModal";
 import { db } from "./firebase";
 import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc } from "firebase/firestore";
 import "./App.css";
@@ -11,6 +13,8 @@ const App = () => {
   const [stations, setStations] = useState([]);
   const [user, setUser] = useState({ name: "" });
   const [showForm, setShowForm] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   const [formData, setFormData] = useState({ name: "" });
 
   useEffect(() => {
@@ -104,7 +108,22 @@ const App = () => {
               EV Charging
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            {/* New Pro Features */}
+            <button
+              onClick={() => setShowAnalytics(true)}
+              className="text-xs text-slate-300 hover:text-white font-medium flex items-center gap-1 transition-colors"
+            >
+              <span className="text-base">📊</span> <span className="hidden sm:inline">Stats</span>
+            </button>
+            <button
+              onClick={() => setShowMap(true)}
+              className="text-xs text-slate-300 hover:text-white font-medium flex items-center gap-1 transition-colors"
+            >
+              <span className="text-base">🗺️</span> <span className="hidden sm:inline">Map</span>
+            </button>
+            <div className="h-4 w-px bg-white/10 mx-1"></div>
+
             <button
               onClick={resetAllStations}
               className="text-xs text-red-400 hover:text-red-300 font-medium px-3 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
@@ -137,6 +156,10 @@ const App = () => {
           ))}
         </div>
       </main>
+
+      {/* Modals */}
+      <AnalyticsModal isOpen={showAnalytics} onClose={() => setShowAnalytics(false)} user={user} />
+      <MapModal isOpen={showMap} onClose={() => setShowMap(false)} />
     </div>
   );
 };
