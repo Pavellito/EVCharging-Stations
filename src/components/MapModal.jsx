@@ -26,7 +26,7 @@ export const MapModal = ({ isOpen, onClose }) => {
                         {/* Header */}
                         <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-white z-10">
                             <div>
-                                <h2 className="text-2xl font-bold text-slate-800">Station Map</h2>
+                                <h2 className="text-2xl font-bold text-slate-800">Parking Level -2</h2>
                                 <p className="text-slate-500 text-sm">Locate your charger</p>
                             </div>
                             <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
@@ -41,9 +41,9 @@ export const MapModal = ({ isOpen, onClose }) => {
                             {/* Placeholder for the generated map image */}
                             <div className="absolute inset-0 flex items-center justify-center text-slate-600">
                                 <img
-                                    src="/assets/parking_map_layout.png"
-                                    className="w-full h-full object-cover opacity-50"
-                                    alt="Parking Map"
+                                    src="/assets/parking_map_level_2.png"
+                                    className="w-full h-full object-cover opacity-80"
+                                    alt="Parking Map Level -2"
                                     onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerText = "Map Loading..." }}
                                 />
                             </div>

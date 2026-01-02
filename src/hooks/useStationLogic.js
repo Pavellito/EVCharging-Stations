@@ -39,7 +39,7 @@ export const useStationLogic = (station, user) => {
         return () => clearInterval(id);
     }, [status, timestamp]);
 
-    // ---- 2. Teams Overdue Ping & Release Cable Reminder ----
+    // ---- 2. Smart Notifications (Coming Soon & Time's Up) ----
     useEffect(() => {
         if (status !== "Occupied" || !timestamp || !expectedDuration) return;
         const id = setInterval(() => {
@@ -48,47 +48,63 @@ export const useStationLogic = (station, user) => {
             const totalSeconds = expectedDuration * 60;
             const remainingSeconds = totalSeconds - elapsedSeconds;
 
-            // A. Coming Soon (5 min warning) for next user
+            // A. Coming Soon (5 min warning)
+            // Notify Next User + Teams
             if (remainingSeconds <= 300 && remainingSeconds > 0 && waitingList.length > 0) {
-                if (now - lastComingSoonNotifiedAt > 300000) { // Notify once per session roughly
+                if (now - lastComingSoonNotifiedAt > 300000) {
                     const nextUser = waitingList[0];
+                    const msg = `Get Ready! ⚡ Station ${station.name} will be free in ~5 minutes. Next up: ${nextUser.name}`;
+
+                    // Teams
+                    notifyTeams({
+                        stationId: station.id,
+                        status: "ComingSoon",
+                        user: nextUser.name,
+                        duration: 0,
+                        message: msg
+                    });
+
+                    // Push
                     sendPush({
                         topic: `user-${nextUser.name}`,
                         title: "Get Ready! ⚡",
-                        body: `The station at ${station.name} will be free in ~5 minutes.`
+                        body: `Station ${station.name} frees up in 5 mins. You are next!`
                     });
+
                     setLastComingSoonNotifiedAt(now);
                 }
             }
 
-            // B. Release Cable (Time's Up) for current user
+            // B. Time's Up / Overdue
+            // Notify Current User + Teams
             if (elapsedSeconds >= totalSeconds) {
-                if (now - lastReleaseNotifiedAt > 300000) { // Remind every 5 mins if ignored
+                if (now - lastOverdueNotifiedAt > 300000) { // Remind every 5 mins
+                    const msg = `Time's Up! 🔌 Charging finished at ${station.name}. ${station.user}, please release the cable.`;
+
+                    // Teams
+                    notifyTeams({
+                        stationId: station.id,
+                        status: "Overdue",
+                        user: station.user || userName,
+                        duration: expectedDuration,
+                        message: msg,
+                    });
+
+                    // Push
                     sendPush({
                         topic: `user-${station.user}`,
                         title: "Time's Up! 🔌",
-                        body: `Charging finished at ${station.name}. Please release the cable.`
+                        body: `Charging finished at ${station.name}. Please move your car.`
                     });
-                    setLastReleaseNotifiedAt(now);
-                }
-            }
 
-            // C. Teams Overdue (Legacy logic, kept for admin)
-            const isOverdue = elapsedSeconds > totalSeconds;
-            if (isOverdue && now - lastOverdueNotifiedAt >= 300000) {
-                notifyTeams({
-                    stationId: station.id,
-                    status: "Overdue",
-                    user: station.user || userName,
-                    duration: expectedDuration,
-                    message: `⏰ ${station.user} is overdue at ${station.name}.`,
-                });
-                // Also send push to user again via this legacy block if preferred, but handled in B above.
-                setLastOverdueNotifiedAt(now);
+                    setLastOverdueNotifiedAt(now);
+                }
             }
         }, 1000);
         return () => clearInterval(id);
-    }, [status, timestamp, expectedDuration, lastOverdueNotifiedAt, lastComingSoonNotifiedAt, lastReleaseNotifiedAt, station.id, station.name, station.user, userName, waitingList]);
+    }, [status, timestamp, expectedDuration, lastOverdueNotifiedAt, lastComingSoonNotifiedAt, station.id, station.name, station.user, userName, waitingList]);
+
+    // (Removed spammy "Waiting User Reminder" loop)
 
     // ---- 3. Waiting List Countdown ----
     useEffect(() => {
@@ -113,33 +129,6 @@ export const useStationLogic = (station, user) => {
         }, 1000);
         return () => clearInterval(id);
     }, [waitingList, userName]);
-
-    // ---- 5. Waiting User Reminder ----
-    useEffect(() => {
-        const id = setInterval(() => {
-            const first = waitingList[0];
-            if (
-                first?.name === userName &&
-                !first.confirmed &&
-                Date.now() - lastWaitingReminderAt > 300000
-            ) {
-                notifyTeams({
-                    stationId: station.id,
-                    status: "WaitingReminder",
-                    user: userName,
-                    duration: 0,
-                    message: `🔔 ${userName}, you are still first in line at ${station.name}. Please confirm if you're ready.`,
-                });
-                sendPush({
-                    topic: `user-${userName}`,
-                    title: "Still Waiting?",
-                    body: `You are first in line at ${station.name}. Please confirm!`
-                });
-                setLastWaitingReminderAt(Date.now());
-            }
-        }, 30000);
-        return () => clearInterval(id);
-    }, [waitingList, userName, lastWaitingReminderAt, station.id, station.name]);
 
     // ---- Actions ----
 

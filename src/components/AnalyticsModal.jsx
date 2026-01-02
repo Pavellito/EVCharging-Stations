@@ -5,12 +5,9 @@ import { GlassCard } from './ui/GlassCard';
 export const AnalyticsModal = ({ isOpen, onClose, user }) => {
     if (!isOpen) return null;
 
-    // Dummy data for visualization
+    // Simplified stats - Sessions Only
     const stats = [
         { label: "Total Sessions", value: "24", icon: "⚡" },
-        { label: "Energy Used", value: "342 kWh", icon: "🔋" },
-        { label: "CO₂ Saved", value: "128 kg", icon: "🌱" },
-        { label: "Money Saved", value: "$450", icon: "💰" },
     ];
 
     return (
@@ -20,7 +17,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    className="w-full max-w-2xl"
+                    className="w-full max-w-lg"
                 >
                     <GlassCard className="!bg-white/95">
                         <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
@@ -35,13 +32,13 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                             </button>
                         </div>
 
-                        {/* Stats Grid */}
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                        {/* Single Stat Highlight */}
+                        <div className="flex justify-center mb-8">
                             {stats.map((stat, i) => (
-                                <div key={i} className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-                                    <div className="text-2xl mb-2">{stat.icon}</div>
-                                    <div className="text-xl font-bold text-slate-800">{stat.value}</div>
-                                    <div className="text-xs text-slate-500 font-medium uppercase tracking-wider">{stat.label}</div>
+                                <div key={i} className="bg-slate-50 p-8 rounded-3xl border border-slate-100 text-center w-full shadow-inner">
+                                    <div className="text-5xl mb-4">{stat.icon}</div>
+                                    <div className="text-4xl font-black text-slate-800 tracking-tight">{stat.value}</div>
+                                    <div className="text-sm text-slate-500 font-bold uppercase tracking-widest mt-2">{stat.label}</div>
                                 </div>
                             ))}
                         </div>
