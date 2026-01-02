@@ -42,10 +42,16 @@ export const MapModal = ({ isOpen, onClose }) => {
                             <div className="absolute inset-0 flex items-center justify-center text-slate-600">
                                 <img
                                     src="/assets/parking_map_level_2.png"
-                                    className="w-full h-full object-cover opacity-80"
+                                    className="w-full h-full object-cover opacity-90"
                                     alt="Parking Map Level -2"
                                     onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerText = "Map Loading..." }}
                                 />
+                            </div>
+
+                            {/* Level Indicator */}
+                            <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-4 py-2 rounded-lg border border-white shadow-lg">
+                                <span className="block text-xs text-slate-500 uppercase font-bold tracking-wider">Zone</span>
+                                <span className="block text-2xl font-black text-slate-800">LEVEL -2</span>
                             </div>
 
                             {/* Pins */}
@@ -67,7 +73,8 @@ export const MapModal = ({ isOpen, onClose }) => {
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                                         </svg>
                                     </div>
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-white px-2 py-1 rounded shadow-md text-xs font-bold text-slate-700 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                                    {/* Label always visible now */}
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-white px-2 py-1 rounded shadow-md text-xs font-bold text-slate-700 whitespace-nowrap opacity-100">
                                         {pin.label}
                                     </div>
                                 </motion.div>
