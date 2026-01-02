@@ -93,13 +93,27 @@ const StationCard = ({ station, user }) => {
         <div className="flex-1 flex flex-col items-center justify-center py-6">
           {isOccupied ? (
             <div className="relative">
-              <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
-                <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
-                <span className="text-xs text-slate-500 font-medium">remaining</span>
-              </div>
+              {/* Overdue Check */}
+              {elapsed > expectedDuration * 60 ? (
+                <div className="flex flex-col items-center justify-center animate-pulse">
+                  <div className="w-24 h-24 rounded-full bg-red-500/20 flex items-center justify-center mb-2 shadow-[0_0_30px_rgba(239,68,68,0.6)]">
+                    <span className="text-4xl">⚠️</span>
+                  </div>
+                  <h3 className="text-red-500 font-black text-xl tracking-tighter uppercase animate-bounce">Release Cable</h3>
+                  <p className="text-xs text-red-400 font-bold mt-1">Time Exceeded!</p>
+                </div>
+              ) : (
+                <>
+                  <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
+                    <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
+                    <span className="text-xs text-slate-500 font-medium">remaining</span>
+                  </div>
+                </>
+              )}
+
               {station.user && (
-                <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
+                <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full mx-auto w-fit">
                   <IconUser className="w-4 h-4 text-slate-400" />
                   <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
                 </div>

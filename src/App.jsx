@@ -41,13 +41,8 @@ const App = () => {
     return () => unsub();
   }, []);
 
-  // Reload page every 60s as requested
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") window.location.reload();
-    }, 60000); // 60 seconds auto-refresh
-    return () => clearInterval(interval);
-  }, []);
+  /* Auto-refresh removed to prevent state reset and notification spam. 
+     Firestore onSnapshot handles real-time updates automatically. */
 
   useEffect(() => {
     if (!user?.name) return;

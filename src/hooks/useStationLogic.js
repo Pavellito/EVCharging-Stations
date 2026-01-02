@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { notifyTeams } from "../utils/teams";
 import { sendPush } from "../utils/push";
@@ -64,11 +64,15 @@ export const useStationLogic = (station, user) => {
                         message: msg
                     });
 
-                    // Push
-                    sendPush({
-                        topic: `user-${nextUser.name}`,
-                        title: "Get Ready! ⚡",
-                        body: `Station ${station.name} frees up in 5 mins. You are next!`
+                    // Push (Targeted by Token)
+                    getDoc(doc(db, "pushTokens", nextUser.name)).then(snap => {
+                        if (snap.exists()) {
+                            sendPush({
+                                token: snap.data().token,
+                                title: "Get Ready! ⚡",
+                                body: `Station ${station.name} frees up in 5 mins. You are next!`
+                            });
+                        }
                     });
 
                     setLastComingSoonNotifiedAt(now);
@@ -91,10 +95,14 @@ export const useStationLogic = (station, user) => {
                     });
 
                     // Push
-                    sendPush({
-                        topic: `user-${station.user}`,
-                        title: "Time's Up! 🔌",
-                        body: `Charging finished at ${station.name}. Please move your car.`
+                    getDoc(doc(db, "pushTokens", station.user)).then(snap => {
+                        if (snap.exists()) {
+                            sendPush({
+                                token: snap.data().token,
+                                title: "Time's Up! 🔌",
+                                body: `Charging finished at ${station.name}. Please move your car.`
+                            });
+                        }
                     });
 
                     setLastOverdueNotifiedAt(now);
@@ -173,10 +181,14 @@ export const useStationLogic = (station, user) => {
                 duration: 0,
                 message: `Hi ${nextUp.name}, it's your turn at ${station.name}. You have 5 minutes to confirm.`,
             });
-            sendPush({
-                topic: `user-${nextUp.name}`,
-                title: "It's Your Turn!",
-                body: `You can now charge at ${station.name}. You have 5 minutes to confirm.`
+            getDoc(doc(db, "pushTokens", nextUp.name)).then(snap => {
+                if (snap.exists()) {
+                    sendPush({
+                        token: snap.data().token,
+                        title: "It's Your Turn!",
+                        body: `You can now charge at ${station.name}. You have 5 minutes to confirm.`
+                    });
+                }
             });
         }
 
