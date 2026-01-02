@@ -70,22 +70,23 @@ const App = () => {
   // Modern Tech Background with Dot Matrix
   return (
     <div className="min-h-screen bg-slate-950 text-slate-800 font-sans selection:bg-blue-500/30 relative overflow-x-hidden">
-      {/* Abstract Tech Background */}
-      <div className="fixed inset-0 z-0 pointer-events-none bg-slate-950">
-        {/* Deep Atmospheric Base */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-[#0a0f1e] to-[#05080f]"></div>
+      {/* Pro EV Background (Rich Animated Gradient) */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        {/* Animated Base Gradient - Deep Blue/Midnight */}
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0c1220] via-[#102a5c] to-[#0f172a] animate-gradient-slow bg-[length:400%_400%]"></div>
 
-        {/* Cyber Grid - Floor */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-20"></div>
-
-        {/* Dynamic Energy Orbs */}
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-blue-600/20 rounded-full blur-[120px] mix-blend-screen animate-pulse"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-500/10 rounded-full blur-[100px] mix-blend-screen"></div>
-
-        {/* Speed Lines / Rays */}
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[200%] h-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_150deg,rgba(56,189,248,0.03)_180deg,transparent_210deg,transparent_360deg)] opacity-50"></div>
+        {/* Flowing Energy Curves (CSS) */}
+        <div className="absolute inset-0 opacity-40">
+          <div className="absolute top-[20%] left-[-10%] w-[70%] h-[70%] bg-blue-500/20 rounded-full blur-[100px] animate-blob mix-blend-screen"></div>
+          <div className="absolute top-[10%] right-[-20%] w-[60%] h-[60%] bg-cyan-400/20 rounded-full blur-[100px] animate-blob animation-delay-2000 mix-blend-screen"></div>
+          <div className="absolute bottom-[-20%] left-[30%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px] animate-blob animation-delay-4000 mix-blend-screen"></div>
         </div>
+
+        {/* Tech Mesh Overlay */}
+        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 mix-blend-overlay"></div>
+
+        {/* Subtle Circuit Grid */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:50px_50px]"></div>
       </div>
 
       {/* Name Entry Modal */}
