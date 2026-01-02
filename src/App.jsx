@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import StationCard from "./components/StationCard";
 import { AnalyticsModal } from "./components/AnalyticsModal";
 import { MapModal } from "./components/MapModal";
+import PushDebug from "./components/PushDebug";
 import { db } from "./firebase";
 import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc } from "firebase/firestore";
 import "./App.css";
@@ -55,7 +56,7 @@ const App = () => {
     const snapshot = await getDocs(collection(db, "stations"));
     const ops = snapshot.docs.map((docSnap) =>
       updateDoc(doc(db, "stations", docSnap.id), {
-        status: "Free", user: "", userEmail: "", timestamp: null, duration: null, booking: null, waitingList: [],
+        status: "Free", user: "", userEmail: "", timestamp: null, duration: null, booking: null, waitingList: [], comingSoonNotified: false
       })
     );
     await Promise.all(ops);
@@ -154,6 +155,7 @@ const App = () => {
       {/* Modals */}
       <AnalyticsModal isOpen={showAnalytics} onClose={() => setShowAnalytics(false)} user={user} />
       <MapModal isOpen={showMap} onClose={() => setShowMap(false)} />
+      <PushDebug user={user} />
     </div>
   );
 };

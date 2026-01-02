@@ -51,31 +51,35 @@ export const useStationLogic = (station, user) => {
             // A. Coming Soon (5 min warning)
             // Notify Next User + Teams
             if (remainingSeconds <= 300 && remainingSeconds > 0 && waitingList.length > 0) {
-                if (now - lastComingSoonNotifiedAt > 300000) {
-                    const nextUser = waitingList[0];
-                    const msg = `Get Ready! ⚡ Station ${station.name} will be free in ~5 minutes. Next up: ${nextUser.name}`;
+                if (remainingSeconds <= 300 && remainingSeconds > 0 && waitingList.length > 0) {
+                    // Ensure we only notify ONCE per session using Firestore flag
+                    if (!station.comingSoonNotified) {
+                        const nextUser = waitingList[0];
+                        const msg = `Get Ready! ⚡ Station ${station.name} will be free in ~5 minutes. Next up: ${nextUser.name}`;
 
-                    // Teams
-                    notifyTeams({
-                        stationId: station.id,
-                        status: "ComingSoon",
-                        user: nextUser.name,
-                        duration: 0,
-                        message: msg
-                    });
+                        // Teams
+                        notifyTeams({
+                            stationId: station.id,
+                            status: "ComingSoon",
+                            user: nextUser.name,
+                            duration: 0,
+                            message: msg
+                        });
 
-                    // Push (Targeted by Token)
-                    getDoc(doc(db, "pushTokens", nextUser.name)).then(snap => {
-                        if (snap.exists()) {
-                            sendPush({
-                                token: snap.data().token,
-                                title: "Get Ready! ⚡",
-                                body: `Station ${station.name} frees up in 5 mins. You are next!`
-                            });
-                        }
-                    });
+                        // Push (Targeted by Token)
+                        getDoc(doc(db, "pushTokens", nextUser.name)).then(snap => {
+                            if (snap.exists()) {
+                                sendPush({
+                                    token: snap.data().token,
+                                    title: "Get Ready! ⚡",
+                                    body: `Station ${station.name} frees up in 5 mins. You are next!`
+                                });
+                            }
+                        });
 
-                    setLastComingSoonNotifiedAt(now);
+                        // Mark as notified in Firestore so it persists even if user reloads
+                        updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
+                    }
                 }
             }
 
@@ -164,6 +168,7 @@ export const useStationLogic = (station, user) => {
             user: newStatus === "Occupied" ? userName : "",
             timestamp: newTimestamp,
             duration,
+            comingSoonNotified: false, // Reset flag for new session/free state
         };
 
         if (newStatus === "Free" && waitingList.length > 0) {
