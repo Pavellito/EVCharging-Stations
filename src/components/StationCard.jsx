@@ -128,53 +128,78 @@ const StationCard = ({ station, user }) => {
       </div>
 
       {/* Footer / Actions */}
-      <div className="mt-4 space-y-2">
-        {/* Waitlist Section */}
-        {isWaitingListEnabled && (
-          <div className="bg-white/5 rounded-xl p-3 border border-white/5">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-semibold text-slate-400 uppercase">Waitlist ({waitingList.length})</span>
-              {meOnWaitlist ? (
-                <button onClick={handleLeaveWaitingList} className="text-xs text-red-400 font-medium hover:underline">Leave</button>
-              ) : (
-                <button onClick={handleJoinWaitingList} className="text-xs text-blue-400 font-medium hover:underline">Join</button>
-              )}
-            </div>
-            {waitingList.length > 0 && (
-              <div className="flex -space-x-2 overflow-hidden py-1">
+      <div className="mt-auto space-y-3 w-full">
+
+        {/* Universal Waitlist Section */}
+        <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Waitlist ({waitingList.length})</span>
+            {meOnWaitlist ? (
+              <button onClick={handleLeaveWaitingList} className="text-xs text-red-500 font-bold hover:bg-red-50 px-2 py-1 rounded transition-colors">
+                Leave
+              </button>
+            ) : (
+              <button onClick={handleJoinWaitingList} className="text-xs text-blue-600 font-bold hover:bg-blue-50 px-2 py-1 rounded transition-colors">
+                + Join
+              </button>
+            )}
+          </div>
+
+          {/* Avatars */}
+          <div className="flex items-center gap-1 min-h-[24px]">
+            {waitingList.length === 0 ? (
+              <span className="text-[10px] text-slate-400 italic">No one waiting</span>
+            ) : (
+              <div className="flex -space-x-2 overflow-hidden py-1 pl-1">
                 {waitingList.slice(0, 5).map((u, i) => (
-                  <div key={i} title={u.name} className="inline-block h-6 w-6 rounded-full ring-2 ring-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-300 bg-slate-700">
+                  <div key={i} title={u.name} className="inline-flex h-6 w-6 rounded-full ring-2 ring-white items-center justify-center text-[10px] font-bold text-white bg-gradient-to-br from-slate-600 to-slate-800 shadow-sm z-10">
                     {u.name.charAt(0)}
                   </div>
                 ))}
-              </div>
-            )}
-            {/* Confirmation Action for first user */}
-            {countdown !== null && countdown > 0 && waitingList[0]?.name === user?.name && !waitingList[0]?.confirmed && (
-              <div className="mt-2 animate-bounce">
-                <button onClick={handleConfirmTurn} className="w-full py-1.5 bg-green-500 hover:bg-green-600 text-white text-sm rounded-lg font-medium shadow-lg transition-transform transform active:scale-95">
-                  Confirm Turn ({Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')})
-                </button>
+                {waitingList.length > 5 && (
+                  <div className="inline-flex h-6 w-6 rounded-full ring-2 ring-white items-center justify-center text-[10px] font-bold text-slate-500 bg-slate-100 z-0">
+                    +{waitingList.length - 5}
+                  </div>
+                )}
               </div>
             )}
           </div>
-        )}
 
-        {/* Primary Action Button Bar */}
+          {/* Confirmation Action */}
+          {countdown !== null && countdown > 0 && waitingList[0]?.name === user?.name && !waitingList[0]?.confirmed && (
+            <div className="mt-2 animate-bounce">
+              <button onClick={handleConfirmTurn} className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs rounded-lg font-bold shadow-md transition-transform transform active:scale-95 flex items-center justify-center gap-1">
+                <span>Confirm Turn</span>
+                <span className="bg-emerald-700/30 px-1.5 rounded text-[10px]">{Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Action Buttons Grid */}
         <div className="grid grid-cols-2 gap-2">
-          {isOccupied && (
-            <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-bold shadow-sm transition-all hover:shadow-md">
-              Stop Charging
-            </button>
-          )}
+          {/* Calendar Button - Styled as Outline User-friendly pill */}
           {isBookingStation && (
-            <button onClick={() => setShowBooking(true)} className="py-2 px-4 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all">
-              Calendar
+            <button
+              onClick={() => setShowBooking(true)}
+              className="col-span-1 flex items-center justify-center gap-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
+            >
+              <IconCalendar className="w-4 h-4 text-slate-400 group-hover/cal:text-blue-500 transition-colors" />
+              <span>Book Time</span>
             </button>
           )}
+
+          {/* Cancel Booking */}
           {status === 'Booking' && (
-            <button onClick={handleCancelBooking} className="py-2 px-4 bg-red-50 border border-red-100 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold shadow-sm transition-all">
+            <button onClick={handleCancelBooking} className="col-span-1 py-2 px-3 bg-white border border-red-100 hover:bg-red-50 text-red-500 rounded-xl text-xs font-bold shadow-sm transition-all">
               Cancel
+            </button>
+          )}
+
+          {/* Stop Charging */}
+          {isOccupied && (
+            <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all">
+              Stop Charging
             </button>
           )}
         </div>

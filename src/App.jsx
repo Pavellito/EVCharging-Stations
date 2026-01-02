@@ -75,12 +75,12 @@ const App = () => {
         {/* Pro EV Background Image */}
         <div className="absolute inset-0 bg-slate-950">
           <img
-            src="/assets/ev_background.png"
-            className="w-full h-full object-cover opacity-60"
+            src="/assets/pro_bg_v2.png"
+            className="w-full h-full object-cover opacity-80"
             alt="Background"
           />
-          {/* Dark gradient overlay for text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-900/60"></div>
+          {/* Subtle overlay to blend but keep color */}
+          <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-slate-900/40 to-slate-950/90"></div>
         </div>
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-900/20 via-slate-950/80 to-black"></div>
         <div className="absolute inset-0 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:20px_20px] opacity-10"></div>
