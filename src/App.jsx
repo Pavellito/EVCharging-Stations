@@ -70,23 +70,15 @@ const App = () => {
   // Modern Tech Background with Dot Matrix
   return (
     <div className="min-h-screen bg-slate-950 text-slate-800 font-sans selection:bg-blue-500/30 relative overflow-x-hidden">
-      {/* Pro EV Background (Rich Animated Gradient) */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Animated Base Gradient - Deep Blue/Midnight */}
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0c1220] via-[#102a5c] to-[#0f172a] animate-gradient-slow bg-[length:400%_400%]"></div>
-
-        {/* Flowing Energy Curves (CSS) */}
-        <div className="absolute inset-0 opacity-40">
-          <div className="absolute top-[20%] left-[-10%] w-[70%] h-[70%] bg-blue-500/20 rounded-full blur-[100px] animate-blob mix-blend-screen"></div>
-          <div className="absolute top-[10%] right-[-20%] w-[60%] h-[60%] bg-cyan-400/20 rounded-full blur-[100px] animate-blob animation-delay-2000 mix-blend-screen"></div>
-          <div className="absolute bottom-[-20%] left-[30%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px] animate-blob animation-delay-4000 mix-blend-screen"></div>
-        </div>
-
-        {/* Tech Mesh Overlay */}
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10 mix-blend-overlay"></div>
-
-        {/* Subtle Circuit Grid */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:50px_50px]"></div>
+      {/* Final User Background Image */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <img
+          src="/assets/final_ev_bg.jpg"
+          className="w-full h-full object-cover opacity-90"
+          alt="EV Station Background"
+        />
+        {/* Professional Overlay for Contrast */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-blue-950/30 mix-blend-multiply"></div>
       </div>
 
       {/* Name Entry Modal */}
@@ -124,15 +116,10 @@ const App = () => {
             {/* New Pro Features */}
             <button
               onClick={() => setShowAnalytics(true)}
-              className="text-xs text-slate-300 hover:text-white font-medium flex items-center gap-1 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 bg-slate-800/50 hover:bg-slate-700/50 backdrop-blur-md rounded-lg border border-slate-700/50 transition-all text-slate-300 font-medium text-sm group"
             >
-              <span className="text-base">📊</span> <span className="hidden sm:inline">Stats</span>
-            </button>
-            <button
-              onClick={() => setShowMap(true)}
-              className="text-xs text-slate-300 hover:text-white font-medium flex items-center gap-1 transition-colors"
-            >
-              <span className="text-base">🗺️</span> <span className="hidden sm:inline">Map</span>
+              <span className="text-lg group-hover:scale-110 transition-transform">📊</span>
+              <span>Stats</span>
             </button>
             <div className="h-4 w-px bg-white/10 mx-1"></div>
 
