@@ -71,19 +71,21 @@ const App = () => {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-800 font-sans selection:bg-blue-500/30 relative overflow-x-hidden">
       {/* Abstract Tech Background */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        {/* Pro EV Background Image */}
-        <div className="absolute inset-0 bg-slate-950">
-          <img
-            src="/assets/pro_bg_v2.png"
-            className="w-full h-full object-cover opacity-80"
-            alt="Background"
-          />
-          {/* Subtle overlay to blend but keep color */}
-          <div className="absolute inset-0 bg-gradient-to-b from-blue-900/10 via-slate-900/40 to-slate-950/90"></div>
+      <div className="fixed inset-0 z-0 pointer-events-none bg-slate-950">
+        {/* Deep Atmospheric Base */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-[#0a0f1e] to-[#05080f]"></div>
+
+        {/* Cyber Grid - Floor */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-20"></div>
+
+        {/* Dynamic Energy Orbs */}
+        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-blue-600/20 rounded-full blur-[120px] mix-blend-screen animate-pulse"></div>
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-500/10 rounded-full blur-[100px] mix-blend-screen"></div>
+
+        {/* Speed Lines / Rays */}
+        <div className="absolute inset-0 overflow-hidden">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[200%] h-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_150deg,rgba(56,189,248,0.03)_180deg,transparent_210deg,transparent_360deg)] opacity-50"></div>
         </div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-900/20 via-slate-950/80 to-black"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:20px_20px] opacity-10"></div>
       </div>
 
       {/* Name Entry Modal */}

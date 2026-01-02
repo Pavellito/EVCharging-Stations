@@ -36,49 +36,71 @@ export const MapModal = ({ isOpen, onClose }) => {
                             </button>
                         </div>
 
-                        {/* Interactive Map Area */}
-                        <div className="flex-1 relative bg-slate-900 overflow-hidden group cursor-grab active:cursor-grabbing">
-                            {/* Placeholder for the generated map image */}
-                            <div className="absolute inset-0 flex items-center justify-center text-slate-600">
-                                <img
-                                    src="/assets/parking_map_level_2.png"
-                                    className="w-full h-full object-cover opacity-90"
-                                    alt="Parking Map Level -2"
-                                    onError={(e) => { e.target.style.display = 'none'; e.target.parentElement.innerText = "Map Loading..." }}
-                                />
-                            </div>
+                        {/* Interactive Map Area (CSS Grid Layout) */}
+                        <div className="flex-1 relative bg-slate-900 overflow-hidden flex items-center justify-center p-8">
+                            {/* Concrete Floor Container */}
+                            <div className="relative w-full h-full max-w-4xl bg-[#1e2330] rounded-lg shadow-2xl overflow-hidden border border-slate-700">
+                                {/* Floor Texture */}
+                                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/concrete-seamless.png')] opacity-10"></div>
 
-                            {/* Level Indicator */}
-                            <div className="absolute top-4 left-4 bg-white/90 backdrop-blur px-4 py-2 rounded-lg border border-white shadow-lg">
-                                <span className="block text-xs text-slate-500 uppercase font-bold tracking-wider">Zone</span>
-                                <span className="block text-2xl font-black text-slate-800">LEVEL -2</span>
-                            </div>
+                                {/* MARKINGS: Level Text */}
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[10rem] font-black text-slate-800/30 select-none tracking-tighter">
+                                    -2
+                                </div>
+                                <div className="absolute top-8 left-8">
+                                    <div className="text-sm font-bold text-slate-500 uppercase tracking-widest border-b-2 border-slate-600 pb-1">Zone A</div>
+                                    <div className="text-4xl font-black text-white/90">LEVEL -2</div>
+                                </div>
 
-                            {/* Pins */}
-                            {pins.map(pin => (
-                                <motion.div
-                                    key={pin.id}
-                                    initial={{ scale: 0 }}
-                                    animate={{ scale: 1 }}
-                                    transition={{ delay: 0.2 + pin.id * 0.1, type: "spring" }}
-                                    className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer"
-                                    style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-                                    whileHover={{ scale: 1.1 }}
-                                >
-                                    <div className={`
-                                       w-8 h-8 rounded-full border-2 border-white shadow-lg flex items-center justify-center
-                                       ${pin.status === 'Free' ? 'bg-emerald-500' : pin.status === 'Occupied' ? 'bg-red-500' : 'bg-blue-500'}
-                                   `}>
-                                        <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                                        </svg>
+                                {/* MARKINGS: Parking Lines (CSS Grid) */}
+                                <div className="absolute inset-0 p-12 flex justify-between">
+                                    {/* Left Row Slots (Empty/Decoration) */}
+                                    <div className="flex flex-col gap-2 w-32 border-r-2 border-dashed border-slate-600/50 pr-4">
+                                        {[1, 2, 3, 4].map(i => (
+                                            <div key={i} className="flex-1 border-2 border-slate-600 rounded-l-md opacity-30 relative">
+                                                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-500 font-mono">A0{i}</span>
+                                            </div>
+                                        ))}
                                     </div>
-                                    {/* Label always visible now */}
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-white px-2 py-1 rounded shadow-md text-xs font-bold text-slate-700 whitespace-nowrap opacity-100">
-                                        {pin.label}
+
+                                    {/* Driveway / Arrow */}
+                                    <div className="flex-1 flex flex-col items-center justify-center opacity-20">
+                                        <div className="w-4 h-32 border-l-4 border-dashed border-white"></div>
+                                        <div className="text-6xl text-white font-black mt-4">↑</div>
                                     </div>
-                                </motion.div>
-                            ))}
+
+                                    {/* Right Row - EV Stations (Active) */}
+                                    <div className="flex flex-col gap-4 w-48 border-l-2 border-dashed border-slate-600/50 pl-4 py-8">
+                                        {pins.map((pin, i) => (
+                                            <div key={pin.id} className="flex-1 relative group">
+                                                {/* Parking Spot Box */}
+                                                <div className={`
+                                                    absolute inset-0 border-2 rounded-r-md transition-all
+                                                    ${pin.status === 'Free' ? 'border-emerald-500/50 bg-emerald-500/10' :
+                                                        pin.status === 'Occupied' ? 'border-red-500/50 bg-red-500/10' :
+                                                            'border-blue-500/50 bg-blue-500/10'}
+                                                `}></div>
+
+                                                {/* Connecting Pin (Visual only, replacing absolute positioning props) */}
+                                                <div className="absolute left-[-2rem] top-1/2 w-8 h-0.5 bg-slate-600"></div>
+
+                                                {/* Content */}
+                                                <div className="absolute inset-0 flex items-center justify-between px-3">
+                                                    <span className="text-2xl">⚡</span>
+                                                    <div className="text-right">
+                                                        <div className="text-xs font-bold text-slate-300">{pin.label}</div>
+                                                        <div className={`text-[10px] font-bold uppercase ${pin.status === 'Free' ? 'text-emerald-400' :
+                                                                pin.status === 'Occupied' ? 'text-red-400' : 'text-blue-400'
+                                                            }`}>
+                                                            {pin.status}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </GlassCard>
                 </motion.div>
