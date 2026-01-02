@@ -51,16 +51,16 @@ const StationCard = ({ station, user }) => {
     remainingText = `${m} min`;
   }
 
-  // Status Colors
+  // Status Colors (Lighter for dark mode)
   const statusColor =
-    status === "Free" ? "text-emerald-500" :
-      status === "Occupied" ? "text-red-500" :
-        status === "Booking" ? "text-blue-500" : "text-gray-500";
+    status === "Free" ? "text-emerald-400" :
+      status === "Occupied" ? "text-red-400" :
+        status === "Booking" ? "text-blue-400" : "text-slate-400";
 
   const statusDot =
-    status === "Free" ? "bg-emerald-500" :
+    status === "Free" ? "bg-emerald-400" :
       status === "Occupied" ? "bg-red-500" :
-        status === "Booking" ? "bg-blue-500" : "bg-gray-500";
+        status === "Booking" ? "bg-blue-400" : "bg-slate-500";
 
   return (
     <GlassCard className="flex flex-col h-full justify-between group">
@@ -71,7 +71,7 @@ const StationCard = ({ station, user }) => {
       {/* Header */}
       <div className="flex justify-between items-start mb-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-800 tracking-tight">{station.name}</h2>
+          <h2 className="text-xl font-bold text-white tracking-tight">{station.name}</h2>
           <div className="flex items-center gap-2 mt-1">
             <span className={`h-2.5 w-2.5 rounded-full ${statusDot} animate-pulse shadow-[0_0_8px_currentColor]`}></span>
             <span className={`text-sm font-medium ${statusColor} uppercase tracking-wider`}>{status}</span>
@@ -81,7 +81,7 @@ const StationCard = ({ station, user }) => {
         {/* Toggle Audio */}
         <button
           onClick={() => toggleAudio(!audioEnabled)}
-          className={`p-2 rounded-full transition-colors ${audioEnabled ? 'text-blue-500 bg-blue-50' : 'text-gray-400 hover:text-gray-600'}`}
+          className={`p-2 rounded-full transition-colors ${audioEnabled ? 'text-blue-400 bg-blue-500/20' : 'text-slate-600 hover:text-slate-400'}`}
           title="Toggle Notifications"
         >
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={audioEnabled ? "M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" : "M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"} /></svg>
@@ -93,12 +93,12 @@ const StationCard = ({ station, user }) => {
         {isOccupied ? (
           <div className="relative">
             <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-700">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
               <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
-              <span className="text-xs text-gray-400">remaining</span>
+              <span className="text-xs text-slate-400">remaining</span>
             </div>
             {station.user && (
-              <div className="mt-4 flex items-center gap-2 text-sm text-gray-600 bg-gray-50 px-3 py-1 rounded-full">
+              <div className="mt-4 flex items-center gap-2 text-sm text-slate-300 bg-white/5 border border-white/5 px-3 py-1 rounded-full">
                 <IconUser className="w-4 h-4" />
                 <span className="font-medium truncate max-w-[120px]">{station.user}</span>
               </div>
@@ -106,23 +106,23 @@ const StationCard = ({ station, user }) => {
           </div>
         ) : status === 'Booking' && booking ? (
           <div className="text-center">
-            <div className="bg-blue-50 p-4 rounded-full inline-flex mb-4 text-blue-500">
+            <div className="bg-blue-500/20 p-4 rounded-full inline-flex mb-4 text-blue-400">
               <IconCalendar className="w-8 h-8" />
             </div>
-            <div className="text-lg font-medium text-gray-800">Booked by {booking.user}</div>
-            <div className="text-sm text-gray-500 mt-1">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+            <div className="text-lg font-medium text-white">Booked by {booking.user}</div>
+            <div className="text-sm text-slate-400 mt-1">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
           </div>
         ) : (
           <div className="text-center">
             <button
               onClick={() => handleStatusChange("Occupied")}
-              className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-gray-900 rounded-lg bg-gradient-to-br from-teal-300 to-lime-300 group-hover:from-teal-300 group-hover:to-lime-300 focus:ring-4 focus:outline-none focus:ring-lime-200"
+              className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-white rounded-lg bg-gradient-to-br from-teal-400 to-lime-400 group-hover:from-teal-300 group-hover:to-lime-300 focus:ring-4 focus:outline-none focus:ring-lime-800"
             >
-              <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-white rounded-md group-hover:bg-opacity-0 font-bold text-lg">
+              <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-slate-900 rounded-md group-hover:bg-opacity-0 font-bold text-lg">
                 Start Charging
               </span>
             </button>
-            <p className="text-xs text-gray-400 mt-2">Available for immediate use</p>
+            <p className="text-xs text-slate-400 mt-2">Available for immediate use</p>
           </div>
         )}
       </div>
@@ -131,19 +131,19 @@ const StationCard = ({ station, user }) => {
       <div className="mt-4 space-y-2">
         {/* Waitlist Section */}
         {isWaitingListEnabled && (
-          <div className="bg-gray-50/50 rounded-xl p-3 border border-gray-100">
+          <div className="bg-white/5 rounded-xl p-3 border border-white/5">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-semibold text-gray-500 uppercase">Waitlist ({waitingList.length})</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase">Waitlist ({waitingList.length})</span>
               {meOnWaitlist ? (
-                <button onClick={handleLeaveWaitingList} className="text-xs text-red-500 font-medium hover:underline">Leave</button>
+                <button onClick={handleLeaveWaitingList} className="text-xs text-red-400 font-medium hover:underline">Leave</button>
               ) : (
-                <button onClick={handleJoinWaitingList} className="text-xs text-blue-500 font-medium hover:underline">Join</button>
+                <button onClick={handleJoinWaitingList} className="text-xs text-blue-400 font-medium hover:underline">Join</button>
               )}
             </div>
             {waitingList.length > 0 && (
               <div className="flex -space-x-2 overflow-hidden py-1">
                 {waitingList.slice(0, 5).map((u, i) => (
-                  <div key={i} title={u.name} className="inline-block h-6 w-6 rounded-full bg-white ring-2 ring-white flex items-center justify-center text-[10px] font-bold text-gray-600 bg-gray-200">
+                  <div key={i} title={u.name} className="inline-block h-6 w-6 rounded-full ring-2 ring-slate-800 flex items-center justify-center text-[10px] font-bold text-slate-300 bg-slate-700">
                     {u.name.charAt(0)}
                   </div>
                 ))}
@@ -163,17 +163,17 @@ const StationCard = ({ station, user }) => {
         {/* Primary Action Button Bar */}
         <div className="grid grid-cols-2 gap-2">
           {isOccupied && (
-            <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-sm font-medium shadow-sm transition-all">
+            <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-transparent border border-white/20 hover:bg-white/5 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
               Stop Charging
             </button>
           )}
           {isBookingStation && (
-            <button onClick={() => setShowBooking(true)} className="py-2 px-4 bg-white/50 border border-gray-200 hover:bg-white text-gray-600 rounded-xl text-xs font-medium shadow-sm">
+            <button onClick={() => setShowBooking(true)} className="py-2 px-4 bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 rounded-xl text-xs font-medium shadow-sm transition-all">
               Calendar
             </button>
           )}
           {status === 'Booking' && (
-            <button onClick={handleCancelBooking} className="py-2 px-4 bg-red-50 border border-red-100 hover:bg-red-100 text-red-600 rounded-xl text-xs font-medium shadow-sm">
+            <button onClick={handleCancelBooking} className="py-2 px-4 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 text-red-400 rounded-xl text-xs font-medium shadow-sm transition-all">
               Cancel
             </button>
           )}

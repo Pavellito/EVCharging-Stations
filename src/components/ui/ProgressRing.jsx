@@ -26,7 +26,7 @@ export const ProgressRing = ({
                     r={normalizedRadius}
                     cx={radius}
                     cy={radius}
-                    className="text-gray-200"
+                    className="text-white/10"
                 />
                 <circle
                     stroke="currentColor"

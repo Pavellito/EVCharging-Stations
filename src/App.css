@@ -1,11 +1,8 @@
 @import "react-datepicker/dist/react-datepicker.css";
 
 /* Global Styles */
-body {
-  font-family: 'Segoe UI', sans-serif;
-  margin: 0;
-  padding: 0;
-}
+/* Global Styles */
+/* Body styles moved to index.css and handled by Tailwind */
 
 /* Lock scroll when modal is open */
 body.modal-open {
@@ -40,19 +37,39 @@ body::before {
 
 /* Fade-In Animation */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
 .animate-fade-in {
   animation: fade-in 0.6s ease-out both;
 }
 
 /* Pulsing Animation */
 @keyframes pulse {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.05); opacity: 0.8; }
-  100% { transform: scale(1); opacity: 1; }
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
+
 .pulse-status {
   animation: pulse 2s infinite;
 }
@@ -61,6 +78,7 @@ body::before {
 .station-card {
   transition: transform 0.3s ease;
 }
+
 .station-card:hover {
   transform: scale(1.03);
 }
@@ -68,7 +86,7 @@ body::before {
 /* Calendar Picker */
 .react-datepicker {
   border-radius: 0.5rem;
-  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
 }
 
 /* Booking Modal Overlay */
@@ -93,5 +111,5 @@ body::before {
   border-radius: 1rem;
   width: 90%;
   max-width: 400px;
-  box-shadow: 0 0 15px rgba(0,0,0,0.15);
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.15);
 }

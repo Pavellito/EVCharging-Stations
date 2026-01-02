@@ -65,23 +65,23 @@ const App = () => {
 
   // Modern Gradient Background
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-blue-50 to-white text-gray-800 font-sans">
+    <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black text-slate-200 font-sans selection:bg-blue-500/30">
 
       {/* Name Entry Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in">
-          <div className="p-8 rounded-3xl shadow-2xl bg-white w-96 transform transition-all">
-            <h2 className="text-2xl font-bold mb-6 text-gray-900">Welcome to EV Charging</h2>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 animate-in fade-in duration-300">
+          <div className="p-8 rounded-3xl shadow-2xl bg-slate-900/90 border border-white/10 w-96 transform transition-all">
+            <h2 className="text-2xl font-bold mb-6 text-white text-center">Welcome to EV Charging</h2>
             <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
               <input
                 type="text"
                 placeholder="Enter your name"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="border border-gray-300 p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                className="bg-slate-800 border border-slate-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder-slate-500 transition-all"
                 required
               />
-              <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition-transform active:scale-95">
+              <button type="submit" className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-4 py-3 rounded-xl font-bold shadow-lg shadow-blue-900/20 transition-all hover:scale-[1.02] active:scale-95">
                 Start Charging
               </button>
             </form>
@@ -90,38 +90,40 @@ const App = () => {
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm">
+      <header className="sticky top-0 z-40 bg-slate-900/80 backdrop-blur-md border-b border-white/5 shadow-lg shadow-black/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/logo.jpeg" alt="EV Charging" className="h-8 w-8 rounded-md" />
-            <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
+            <img src="/logo.jpeg" alt="EV Charging" className="h-8 w-8 rounded-lg shadow-md ring-1 ring-white/10" />
+            <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
               EV Charging
             </h1>
           </div>
-          <button
-            onClick={resetAllStations}
-            className="text-xs text-red-500 hover:text-red-700 font-medium px-3 py-1 rounded-lg hover:bg-red-50 transition-colors"
-          >
-            Reset All
-          </button>
-          <button
-            onClick={() => {
-              Notification.requestPermission().then(perm => {
-                if (perm === 'granted') new Notification("Test", { body: "If you see this, notifications work!" });
-                else alert("Notifications not granted");
-              });
-            }}
-            className="ml-2 text-xs text-blue-500 hover:text-blue-700 font-medium px-3 py-1 rounded-lg hover:bg-blue-50 transition-colors"
-          >
-            Test Push
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={resetAllStations}
+              className="text-xs text-red-400 hover:text-red-300 font-medium px-3 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+            >
+              Reset All
+            </button>
+            <button
+              onClick={() => {
+                Notification.requestPermission().then(perm => {
+                  if (perm === 'granted') new Notification("Test", { body: "If you see this, notifications work!" });
+                  else alert("Notifications not granted");
+                });
+              }}
+              className="text-xs text-blue-400 hover:text-blue-300 font-medium px-3 py-1.5 rounded-lg hover:bg-blue-500/10 transition-colors"
+            >
+              Test Push
+            </button>
+          </div>
         </div>
       </header>
-      <ToastContainer />
+      <ToastContainer theme="dark" />
 
       {/* Main Grid */}
-      <main className="max-w-7xl mx-auto p-6 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+      <main className="max-w-7xl mx-auto p-6 sm:px-6 lg:px-8 relative z-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {stations.map((station) => (
             <div key={station.id} className="h-full">
               <StationCard station={station} user={user} />
