@@ -37,11 +37,11 @@ const App = () => {
     return () => unsub();
   }, []);
 
-  // Reload page occasionally (if you want to keep this legacy logic)
+  // Reload page every 60s as requested
   useEffect(() => {
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") window.location.reload();
-    }, 300000); // Changed to 5min to be less annoying
+    }, 60000); // 60 seconds auto-refresh
     return () => clearInterval(interval);
   }, []);
 
@@ -63,9 +63,15 @@ const App = () => {
     alert("All stations have been reset to Free.");
   };
 
-  // Modern Gradient Background
+  // Modern Tech Background with Dot Matrix
   return (
-    <div className="min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black text-slate-200 font-sans selection:bg-blue-500/30">
+    <div className="min-h-screen bg-slate-950 text-slate-800 font-sans selection:bg-blue-500/30 relative overflow-x-hidden">
+      {/* Abstract Tech Background */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:20px_20px] opacity-20"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent"></div>
+      </div>
 
       {/* Name Entry Modal */}
       {showForm && (

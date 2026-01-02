@@ -1,4 +1,3 @@
-
 {
   "short_name": "EV Charging",
   "name": "EV Charging Stations",
@@ -16,6 +15,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#ffffff",
-  "background_color": "#ffffff"
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a"
 }
