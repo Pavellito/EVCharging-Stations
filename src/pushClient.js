@@ -2,9 +2,7 @@ import { getMessaging, getToken, onMessage } from "firebase/messaging";
 import { app, db } from "./firebase"; // db is optional if you want to save token
 import { doc, setDoc } from "firebase/firestore"; // optional
 
-// ⚠️ keep your own VAPID public key here:
-const VAPID_PUBLIC_KEY =
-  "BPMnmUPI3q7oMdhbhjfgVPy4GjvOBFjzdhf09wve1j48KGWkOOI1npWVi35ImzDtWFmQQpyqb8O9B9EH8K2sDVo";
+const VAPID_PUBLIC_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
 // flip to true only while debugging
 const SHOW_TOKEN_OVERLAY = false;

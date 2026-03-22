@@ -1,285 +1,216 @@
 import { useState, useEffect } from "react";
-import { doc, updateDoc, getDoc } from "firebase/firestore";
+import { doc, updateDoc, addDoc, collection } from "firebase/firestore";
 import { db } from "../firebase";
 import { notifyTeams } from "../utils/teams";
-import { sendPush } from "../utils/push";
+import { sendPushToUser } from "../utils/push";
 
 export const useStationLogic = (station, user) => {
-    const userName = user?.name || "";
+  const userName = user?.name || "";
 
-    // Firestore-backed station state
-    const [status, setStatus] = useState(station.status);
-    const [expectedDuration, setExpectedDuration] = useState(station.duration || 0); // minutes
-    const [timestamp, setTimestamp] = useState(station.timestamp || null); // ms
-    const [booking, setBooking] = useState(station.booking || null);
-    const [waitingList, setWaitingList] = useState(station.waitingList || []);
+  // Firestore-backed station state (stays in sync via parent onSnapshot)
+  const [status,           setStatus]           = useState(station.status);
+  const [expectedDuration, setExpectedDuration] = useState(station.duration || 0);
+  const [timestamp,        setTimestamp]         = useState(station.timestamp || null);
+  const [booking,          setBooking]           = useState(station.booking || null);
+  const [waitingList,      setWaitingList]       = useState(station.waitingList || []);
 
-    // Timer states
-    const [elapsed, setElapsed] = useState(0);
-    const [countdown, setCountdown] = useState(null);
-    const [joinedDuration, setJoinedDuration] = useState(0);
+  // Timer / UI state
+  const [elapsed,             setElapsed]             = useState(0);
+  const [countdown,           setCountdown]           = useState(null);
+  const [joinedDuration,      setJoinedDuration]      = useState(0);
+  const [lastOverdueAt,       setLastOverdueAt]       = useState(0);
+  const [audioEnabled,        setAudioEnabled]        = useState(
+    () => localStorage.getItem("audio") !== "false"
+  );
 
-    // Notification states
-    const [lastOverdueNotifiedAt, setLastOverdueNotifiedAt] = useState(0);
-    const [lastWaitingReminderAt, setLastWaitingReminderAt] = useState(0);
-    // New notification states
-    const [lastComingSoonNotifiedAt, setLastComingSoonNotifiedAt] = useState(0);
-    const [lastReleaseNotifiedAt, setLastReleaseNotifiedAt] = useState(0);
-    const [audioEnabled, setAudioEnabled] = useState(() => localStorage.getItem("audio") !== "false");
+  // Keep local state in sync when Firestore snapshot changes
+  useEffect(() => { setStatus(station.status); },           [station.status]);
+  useEffect(() => { setExpectedDuration(station.duration || 0); }, [station.duration]);
+  useEffect(() => { setTimestamp(station.timestamp || null); }, [station.timestamp]);
+  useEffect(() => { setBooking(station.booking || null); },  [station.booking]);
+  useEffect(() => { setWaitingList(station.waitingList || []); }, [station.waitingList]);
 
-    // ---- 1. Elapsed Timer ----
-    useEffect(() => {
-        if (status !== "Occupied" || !timestamp) {
-            setElapsed(0);
-            return;
-        }
-        const id = setInterval(() => {
-            setElapsed(Math.floor((Date.now() - timestamp) / 1000));
-        }, 1000);
-        return () => clearInterval(id);
-    }, [status, timestamp]);
+  // ── 1. Elapsed timer ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (status !== "Occupied" || !timestamp) { setElapsed(0); return; }
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - timestamp) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [status, timestamp]);
 
-    // ---- 2. Smart Notifications (Coming Soon & Time's Up) ----
-    useEffect(() => {
-        if (status !== "Occupied" || !timestamp || !expectedDuration) return;
-        const id = setInterval(() => {
-            const now = Date.now();
-            const elapsedSeconds = (now - timestamp) / 1000;
-            const totalSeconds = expectedDuration * 60;
-            const remainingSeconds = totalSeconds - elapsedSeconds;
+  // ── 2. Smart notifications (Coming Soon + Time's Up) ─────────────────────
+  useEffect(() => {
+    if (status !== "Occupied" || !timestamp || !expectedDuration) return;
 
-            // A. Coming Soon (5 min warning)
-            // Notify Next User + Teams
-            if (remainingSeconds <= 300 && remainingSeconds > 0 && waitingList.length > 0) {
-                if (remainingSeconds <= 300 && remainingSeconds > 0 && waitingList.length > 0) {
-                    // Ensure we only notify ONCE per session using Firestore flag
-                    if (!station.comingSoonNotified) {
-                        const nextUser = waitingList[0];
-                        const msg = `Get Ready! ⚡ Station ${station.name} will be free in ~5 minutes. Next up: ${nextUser.name}`;
+    const id = setInterval(async () => {
+      const now            = Date.now();
+      const elapsedSec     = (now - timestamp) / 1000;
+      const totalSec       = expectedDuration * 60;
+      const remainingSec   = totalSec - elapsedSec;
 
-                        // Teams
-                        notifyTeams({
-                            stationId: station.id,
-                            status: "ComingSoon",
-                            user: nextUser.name,
-                            duration: 0,
-                            message: msg
-                        });
+      // A. Coming Soon — 5 min warning to next person in queue
+      if (remainingSec <= 300 && remainingSec > 0 && waitingList.length > 0 && !station.comingSoonNotified) {
+        const nextUser = waitingList[0];
+        const msg      = `⚡ Station ${station.name} frees up in ~5 minutes. You're next, ${nextUser.name}!`;
 
-                        // Push (Targeted by Token)
-                        getDoc(doc(db, "pushTokens", nextUser.name)).then(snap => {
-                            if (snap.exists()) {
-                                sendPush({
-                                    token: snap.data().token,
-                                    title: "Get Ready! ⚡",
-                                    body: `Station ${station.name} frees up in 5 mins. You are next!`
-                                });
-                            }
-                        });
+        notifyTeams({ stationId: station.id, status: "ComingSoon", user: nextUser.name, duration: 0, message: msg });
+        sendPushToUser({ db, userName: nextUser.name, title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
+        updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
+      }
 
-                        // Mark as notified in Firestore so it persists even if user reloads
-                        updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
-                    }
-                }
-            }
+      // B. Overdue — remind current user every 5 minutes
+      if (elapsedSec >= totalSec && now - lastOverdueAt > 300_000) {
+        const msg = `⏰ Time's up at ${station.name}. ${station.user}, please release the cable.`;
+        notifyTeams({ stationId: station.id, status: "Overdue", user: station.user || userName, duration: expectedDuration, message: msg });
+        sendPushToUser({ db, userName: station.user, title: "Time's Up! 🔌", body: `Charging finished at ${station.name}. Please move your car.` });
+        setLastOverdueAt(now);
+      }
+    }, 1000);
 
-            // B. Time's Up / Overdue
-            // Notify Current User + Teams
-            if (elapsedSeconds >= totalSeconds) {
-                if (now - lastOverdueNotifiedAt > 300000) { // Remind every 5 mins
-                    const msg = `Time's Up! 🔌 Charging finished at ${station.name}. ${station.user}, please release the cable.`;
+    return () => clearInterval(id);
+  }, [status, timestamp, expectedDuration, lastOverdueAt, station, userName, waitingList]);
 
-                    // Teams
-                    notifyTeams({
-                        stationId: station.id,
-                        status: "Overdue",
-                        user: station.user || userName,
-                        duration: expectedDuration,
-                        message: msg,
-                    });
+  // ── 3. Waitlist confirmation countdown ────────────────────────────────────
+  useEffect(() => {
+    const id = setInterval(() => {
+      const first = waitingList[0];
+      if (first?.notifiedAt && !first.confirmed) {
+        const expiresIn = 300 - Math.floor((Date.now() - first.notifiedAt) / 1000);
+        setCountdown(expiresIn > 0 ? expiresIn : 0);
+      } else {
+        setCountdown(null);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [waitingList]);
 
-                    // Push
-                    getDoc(doc(db, "pushTokens", station.user)).then(snap => {
-                        if (snap.exists()) {
-                            sendPush({
-                                token: snap.data().token,
-                                title: "Time's Up! 🔌",
-                                body: `Charging finished at ${station.name}. Please move your car.`
-                            });
-                        }
-                    });
+  // ── 4. How long user has been waiting ────────────────────────────────────
+  useEffect(() => {
+    const current = waitingList.find((e) => e.name === userName);
+    if (!current?.joinedAt) return;
+    const id = setInterval(() => setJoinedDuration(Math.floor((Date.now() - current.joinedAt) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [waitingList, userName]);
 
-                    setLastOverdueNotifiedAt(now);
-                }
-            }
-        }, 1000);
-        return () => clearInterval(id);
-    }, [status, timestamp, expectedDuration, lastOverdueNotifiedAt, lastComingSoonNotifiedAt, station.id, station.name, station.user, userName, waitingList]);
+  // ── Helper: write a session record on stop ────────────────────────────────
+  const writeSession = async () => {
+    if (!timestamp || !userName) return;
+    const durationMinutes = Math.round((Date.now() - timestamp) / 60_000);
+    await addDoc(collection(db, "sessions"), {
+      userName,
+      stationId:       station.id,
+      stationName:     station.name,
+      startedAt:       timestamp,
+      endedAt:         Date.now(),
+      durationMinutes: durationMinutes > 0 ? durationMinutes : 1,
+    });
+  };
 
-    // (Removed spammy "Waiting User Reminder" loop)
+  // ── Actions ───────────────────────────────────────────────────────────────
 
-    // ---- 3. Waiting List Countdown ----
-    useEffect(() => {
-        const id = setInterval(() => {
-            const first = waitingList[0];
-            if (first?.notifiedAt && !first.confirmed) {
-                const expiresIn = 300 - Math.floor((Date.now() - first.notifiedAt) / 1000);
-                setCountdown(expiresIn > 0 ? expiresIn : 0);
-            } else {
-                setCountdown(null);
-            }
-        }, 1000);
-        return () => clearInterval(id);
-    }, [waitingList]);
+  const handleStatusChange = async (newStatus) => {
+    if (newStatus === "Free" && station.user && station.user !== userName) {
+      alert("Only the person charging can mark this station as Free.");
+      return;
+    }
 
-    // ---- 4. Join Duration ----
-    useEffect(() => {
-        const current = waitingList.find(e => e.name === userName);
-        if (!current?.joinedAt) return;
-        const id = setInterval(() => {
-            setJoinedDuration(Math.floor((Date.now() - current.joinedAt) / 1000));
-        }, 1000);
-        return () => clearInterval(id);
-    }, [waitingList, userName]);
+    let duration = 0;
+    if (newStatus === "Occupied") {
+      const hours = prompt("Expected charging time in hours (e.g. 1.5):");
+      if (!hours || isNaN(hours)) return;
+      duration = parseFloat(hours) * 60;
+    }
 
-    // ---- Actions ----
+    // Write session record when stopping
+    if (newStatus === "Free" && status === "Occupied") await writeSession();
 
-    const handleStatusChange = async (newStatus) => {
-        if (newStatus === "Free" && station.user && station.user !== userName) {
-            alert("Only the user who occupied this station can mark it as Free.");
-            return;
-        }
+    const newTimestamp = newStatus === "Occupied" ? Date.now() : null;
+    setStatus(newStatus);
+    setTimestamp(newTimestamp);
+    setExpectedDuration(duration);
 
-        let duration = 0;
-        if (newStatus === "Occupied") {
-            const hours = prompt("Expected remaining time in HOURS:");
-            if (!hours || isNaN(hours)) return;
-            duration = parseFloat(hours) * 60; // minutes
-        }
-
-        const newTimestamp = newStatus === "Occupied" ? Date.now() : null;
-        setStatus(newStatus);
-        setTimestamp(newTimestamp);
-        setExpectedDuration(duration);
-
-        const ref = doc(db, "stations", station.id);
-        const payload = {
-            status: newStatus,
-            user: newStatus === "Occupied" ? userName : "",
-            timestamp: newTimestamp,
-            duration,
-            comingSoonNotified: false, // Reset flag for new session/free state
-        };
-
-        if (newStatus === "Free" && waitingList.length > 0) {
-            const nextUp = { ...waitingList[0], notifiedAt: Date.now(), confirmed: false };
-            const updated = [nextUp, ...waitingList.slice(1)].map((e, i) =>
-                i === 0 ? e : { name: e.name, joinedAt: e.joinedAt }
-            );
-            payload.waitingList = updated;
-            setWaitingList(updated);
-
-            await notifyTeams({
-                stationId: station.id,
-                status: "NextUp",
-                user: nextUp.name,
-                duration: 0,
-                message: `Hi ${nextUp.name}, it's your turn at ${station.name}. You have 5 minutes to confirm.`,
-            });
-            getDoc(doc(db, "pushTokens", nextUp.name)).then(snap => {
-                if (snap.exists()) {
-                    sendPush({
-                        token: snap.data().token,
-                        title: "It's Your Turn!",
-                        body: `You can now charge at ${station.name}. You have 5 minutes to confirm.`
-                    });
-                }
-            });
-        }
-
-        await updateDoc(ref, payload);
-        await notifyTeams({
-            stationId: station.id,
-            status: newStatus,
-            user: userName || "EV Charging Admin",
-            duration,
-        });
+    const ref     = doc(db, "stations", station.id);
+    const payload = {
+      status:              newStatus,
+      user:                newStatus === "Occupied" ? userName : "",
+      timestamp:           newTimestamp,
+      duration,
+      comingSoonNotified:  false,
     };
 
-    const handleBookingSubmit = async (date) => {
-        const ref = doc(db, "stations", station.id);
-        const bookingInfo = { user: userName, time: date.toISOString() };
-        await updateDoc(ref, { booking: bookingInfo });
-        setBooking(bookingInfo);
-        alert(`Booking confirmed for ${date.toString()}`);
-    };
+    // Notify next person in queue when freeing
+    if (newStatus === "Free" && waitingList.length > 0) {
+      const nextUp  = { ...waitingList[0], notifiedAt: Date.now(), confirmed: false };
+      const updated = [nextUp, ...waitingList.slice(1)].map((e, i) =>
+        i === 0 ? e : { name: e.name, joinedAt: e.joinedAt }
+      );
+      payload.waitingList = updated;
+      setWaitingList(updated);
 
-    const handleCancelBooking = async () => {
-        if (!window.confirm("Cancel your booking?")) return;
-        const ref = doc(db, "stations", station.id);
-        await updateDoc(ref, { booking: null });
-        setBooking(null);
-        await notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
-    };
+      notifyTeams({ stationId: station.id, status: "NextUp", user: nextUp.name, duration: 0,
+        message: `🔔 ${nextUp.name}, it's your turn at ${station.name}! You have 5 min to confirm.` });
+      sendPushToUser({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
+        body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
+    }
 
-    const handleJoinWaitingList = async () => {
-        if (!userName?.trim()) return alert("Please log in with your name.");
-        if (waitingList.some(e => e.name === userName)) return alert("Already in waiting list.");
+    await updateDoc(ref, payload);
+    notifyTeams({ stationId: station.id, status: newStatus, user: userName || "Admin", duration });
+  };
 
-        const entry = { name: userName, joinedAt: Date.now() };
-        const updated = [...waitingList, entry];
-        const ref = doc(db, "stations", station.id);
-        await updateDoc(ref, { waitingList: updated });
-        setWaitingList(updated);
-        await notifyTeams({ stationId: station.id, status: "Waiting", user: userName });
-    };
+  const handleBookingSubmit = async (date) => {
+    const ref         = doc(db, "stations", station.id);
+    const bookingInfo = { user: userName, time: date.toISOString() };
+    await updateDoc(ref, { booking: bookingInfo, status: "Booking" });
+    setBooking(bookingInfo);
+    setStatus("Booking");
+    notifyTeams({ stationId: station.id, status: "BookingConfirmed", user: userName,
+      message: `📅 ${userName} booked ${station.name} for ${date.toLocaleString()}` });
+  };
 
-    const handleLeaveWaitingList = async () => {
-        const updated = waitingList.filter(e => e.name !== userName);
-        const ref = doc(db, "stations", station.id);
-        await updateDoc(ref, { waitingList: updated });
-        setWaitingList(updated);
-        await notifyTeams({ stationId: station.id, status: "LeftWaiting", user: userName });
-    };
+  const handleCancelBooking = async () => {
+    if (!window.confirm("Cancel your booking?")) return;
+    await updateDoc(doc(db, "stations", station.id), { booking: null, status: "Free" });
+    setBooking(null);
+    setStatus("Free");
+    notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
+  };
 
-    const handleConfirmTurn = async () => {
-        const updated = waitingList.map((e, i) => (i === 0 && e.name === userName ? { ...e, confirmed: true } : e));
-        const ref = doc(db, "stations", station.id);
-        await updateDoc(ref, { waitingList: updated });
-        setWaitingList(updated);
-        await notifyTeams({
-            stationId: station.id,
-            status: "ConfirmedTurn",
-            user: userName,
-            duration: 0,
-            message: `${userName} has confirmed their turn at ${station.name}.`,
-        });
-    };
+  const handleJoinWaitingList = async () => {
+    if (!userName?.trim()) return alert("Please enter your name first.");
+    if (waitingList.some((e) => e.name === userName)) return alert("You're already in the queue.");
+    const entry   = { name: userName, joinedAt: Date.now() };
+    const updated = [...waitingList, entry];
+    await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
+    setWaitingList(updated);
+    notifyTeams({ stationId: station.id, status: "Waiting", user: userName });
+  };
 
-    const toggleAudio = (val) => {
-        setAudioEnabled(val);
-        localStorage.setItem("audio", String(val));
-    };
+  const handleLeaveWaitingList = async () => {
+    const updated = waitingList.filter((e) => e.name !== userName);
+    await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
+    setWaitingList(updated);
+    notifyTeams({ stationId: station.id, status: "LeftWaiting", user: userName });
+  };
 
-    return {
-        // State
-        status,
-        expectedDuration,
-        timestamp,
-        booking,
-        waitingList,
-        elapsed,
-        countdown,
-        joinedDuration,
-        audioEnabled,
+  const handleConfirmTurn = async () => {
+    const updated = waitingList.map((e, i) =>
+      i === 0 && e.name === userName ? { ...e, confirmed: true } : e
+    );
+    await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
+    setWaitingList(updated);
+    notifyTeams({ stationId: station.id, status: "ConfirmedTurn", user: userName, duration: 0,
+      message: `✅ ${userName} confirmed their turn at ${station.name}.` });
+  };
 
-        // Actions
-        handleStatusChange,
-        handleBookingSubmit,
-        handleCancelBooking,
-        handleJoinWaitingList,
-        handleLeaveWaitingList,
-        handleConfirmTurn,
-        toggleAudio
-    };
+  const toggleAudio = (val) => {
+    setAudioEnabled(val);
+    localStorage.setItem("audio", String(val));
+  };
+
+  return {
+    status, expectedDuration, timestamp, booking, waitingList,
+    elapsed, countdown, joinedDuration, audioEnabled,
+    handleStatusChange, handleBookingSubmit, handleCancelBooking,
+    handleJoinWaitingList, handleLeaveWaitingList, handleConfirmTurn,
+    toggleAudio,
+  };
 };

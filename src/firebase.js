@@ -1,21 +1,18 @@
-// firebase.js
 import { initializeApp } from 'firebase/app';
 import { getMessaging } from 'firebase/messaging';
 import { getFirestore } from 'firebase/firestore';
 
-// Firebase config (provided in your Firebase console)
 const firebaseConfig = {
-  apiKey: "AIzaSyAQSexhm3VndneQWz-ri5PEB3q_5rUJqK8",
-  authDomain: "ev-charging-database.firebaseapp.com",
-  projectId: "ev-charging-database",
-  storageBucket: "ev-charging-database.appspot.com",
-  messagingSenderId: "477343703649",
-  appId: "1:477343703649:web:1b16939823b701ab068020"
+  apiKey:            import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain:        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId:         import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket:     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId:             import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase (only once)
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app); // Initialize FCM
-const db = getFirestore(app); // Initialize Firestore
+const app       = initializeApp(firebaseConfig);
+const messaging = getMessaging(app);
+const db        = getFirestore(app);
 
-export { app, messaging, db, firebaseConfig };  // export all necessary items
+export { app, messaging, db };

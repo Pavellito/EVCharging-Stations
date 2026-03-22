@@ -1,74 +1,198 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
+import { db } from '../firebase';
 import { GlassCard } from './ui/GlassCard';
 
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** Returns ISO weekday index 0=Mon … 6=Sun */
+const weekdayIndex = (ts) => {
+  const d = new Date(ts);
+  return (d.getDay() + 6) % 7;
+};
+
 export const AnalyticsModal = ({ isOpen, onClose, user }) => {
-    if (!isOpen) return null;
+  const [sessions,    setSessions]    = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading,     setLoading]     = useState(true);
 
-    // Simplified stats - Sessions Only
-    const stats = [
-        { label: "Total Sessions", value: "24", icon: "⚡" },
-    ];
+  useEffect(() => {
+    if (!isOpen) return;
+    setLoading(true);
 
-    return (
-        <AnimatePresence>
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    className="w-full max-w-lg"
-                >
-                    <GlassCard className="!bg-white/95">
-                        <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
-                            <div>
-                                <h2 className="text-2xl font-bold text-slate-800">My Charging Activity</h2>
-                                <p className="text-slate-500 text-sm">Overview for {user?.name || "Guest"}</p>
-                            </div>
-                            <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-                                <svg className="w-6 h-6 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
+    const fetchData = async () => {
+      try {
+        // My sessions (last 90 days)
+        const since   = Date.now() - 90 * 24 * 60 * 60 * 1000;
+        const myQ     = query(
+          collection(db, 'sessions'),
+          where('userName', '==', user?.name || ''),
+          where('startedAt', '>=', since),
+          orderBy('startedAt', 'desc'),
+          limit(200)
+        );
+        const mySnap  = await getDocs(myQ);
+        const mySess  = mySnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setSessions(mySess);
 
-                        {/* Single Stat Highlight */}
-                        <div className="flex justify-center mb-8">
-                            {stats.map((stat, i) => (
-                                <div key={i} className="bg-slate-50 p-8 rounded-3xl border border-slate-100 text-center w-full shadow-inner">
-                                    <div className="text-5xl mb-4">{stat.icon}</div>
-                                    <div className="text-4xl font-black text-slate-800 tracking-tight">{stat.value}</div>
-                                    <div className="text-sm text-slate-500 font-bold uppercase tracking-widest mt-2">{stat.label}</div>
-                                </div>
-                            ))}
-                        </div>
+        // Leaderboard — all users (last 30 days)
+        const lbQ   = query(
+          collection(db, 'sessions'),
+          where('startedAt', '>=', Date.now() - 30 * 24 * 60 * 60 * 1000),
+          orderBy('startedAt', 'desc'),
+          limit(500)
+        );
+        const lbSnap = await getDocs(lbQ);
+        const counts = {};
+        lbSnap.docs.forEach((d) => {
+          const n = d.data().userName;
+          counts[n] = (counts[n] || 0) + 1;
+        });
+        const sorted = Object.entries(counts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([name, total]) => ({ name, total }));
+        setLeaderboard(sorted);
+      } catch (e) {
+        console.error('Analytics fetch error:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-                        {/* Simple Chart Visualization (CSS Logic) */}
-                        <div className="bg-slate-900 rounded-2xl p-6 text-white mb-6 relative overflow-hidden">
-                            <h3 className="text-sm font-semibold text-slate-400 mb-4 uppercase">Weekly Usage</h3>
-                            <div className="flex items-end justify-between h-32 gap-2">
-                                {[40, 65, 30, 80, 50, 90, 60].map((h, i) => (
-                                    <div key={i} className="w-full bg-blue-500/20 rounded-t-md relative group">
-                                        <motion.div
-                                            initial={{ height: 0 }}
-                                            animate={{ height: `${h}%` }}
-                                            transition={{ delay: i * 0.1, duration: 0.5 }}
-                                            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-md"
-                                        />
-                                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
-                                            {h}%
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="flex justify-between text-xs text-slate-500 mt-2 font-mono">
-                                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-                            </div>
-                        </div>
+    fetchData();
+  }, [isOpen, user?.name]);
 
-                    </GlassCard>
-                </motion.div>
+  if (!isOpen) return null;
+
+  // ── Derived stats ─────────────────────────────────────────────────────────
+  const totalSessions  = sessions.length;
+  const totalMinutes   = sessions.reduce((s, r) => s + (r.durationMinutes || 0), 0);
+  const avgMinutes     = totalSessions > 0 ? Math.round(totalMinutes / totalSessions) : 0;
+
+  const stationCounts  = {};
+  sessions.forEach((s) => { stationCounts[s.stationName] = (stationCounts[s.stationName] || 0) + 1; });
+  const topStation     = Object.entries(stationCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+
+  // Weekly bar chart (last 7 days)
+  const dayCounts = Array(7).fill(0);
+  const weekAgo   = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  sessions
+    .filter((s) => s.startedAt >= weekAgo)
+    .forEach((s) => { dayCounts[weekdayIndex(s.startedAt)]++; });
+  const maxDay  = Math.max(...dayCounts, 1);
+  const barData = dayCounts.map((c) => Math.round((c / maxDay) * 100));
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 10 }}
+          className="w-full max-w-lg"
+        >
+          <GlassCard className="!bg-white/95 max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-800">My Charging Stats</h2>
+                <p className="text-slate-500 text-sm">Last 90 days · {user?.name || 'Guest'}</p>
+              </div>
+              <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                <svg className="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
-        </AnimatePresence>
-    );
+
+            {loading ? (
+              <div className="flex items-center justify-center py-16">
+                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            ) : (
+              <>
+                {/* Stats grid */}
+                <div className="grid grid-cols-3 gap-3 mb-6">
+                  {[
+                    { label: 'Sessions',    value: totalSessions, icon: '⚡' },
+                    { label: 'Avg. Time',   value: `${avgMinutes}m`, icon: '⏱' },
+                    { label: 'Top Station', value: topStation.split(' ')[0], icon: '📍' },
+                  ].map((s) => (
+                    <div key={s.label} className="bg-slate-50 rounded-2xl p-4 text-center border border-slate-100">
+                      <div className="text-2xl mb-1">{s.icon}</div>
+                      <div className="text-xl font-black text-slate-800">{s.value}</div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">{s.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Weekly usage chart */}
+                <div className="bg-slate-900 rounded-2xl p-5 text-white mb-6">
+                  <h3 className="text-xs font-semibold text-slate-400 mb-4 uppercase tracking-wider">This Week</h3>
+                  <div className="flex items-end justify-between h-24 gap-2">
+                    {barData.map((h, i) => (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className="w-full bg-blue-500/20 rounded-t-md relative" style={{ height: '96px' }}>
+                          <motion.div
+                            initial={{ height: 0 }}
+                            animate={{ height: `${Math.max(h, 4)}%` }}
+                            transition={{ delay: i * 0.06, duration: 0.4 }}
+                            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-md"
+                          />
+                        </div>
+                        <span className="text-[9px] text-slate-500 font-mono">{DAY_LABELS[i]}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Leaderboard */}
+                {leaderboard.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+                      🏆 Top Chargers This Month
+                    </h3>
+                    <div className="space-y-2">
+                      {leaderboard.map((entry, i) => (
+                        <div key={entry.name} className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors">
+                          <span className="text-lg font-black text-slate-300 w-6 text-center">
+                            {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <div className={`text-sm font-bold truncate ${entry.name === user?.name ? 'text-blue-600' : 'text-slate-700'}`}>
+                              {entry.name} {entry.name === user?.name ? '(you)' : ''}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full"
+                                style={{ width: `${(entry.total / leaderboard[0].total) * 100}%` }}
+                              />
+                            </div>
+                            <span className="text-xs font-bold text-slate-500 w-8 text-right">{entry.total}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Empty state */}
+                {totalSessions === 0 && (
+                  <div className="text-center py-8 text-slate-400">
+                    <div className="text-4xl mb-3">🔌</div>
+                    <p className="font-medium">No sessions recorded yet.</p>
+                    <p className="text-sm mt-1">Start charging to see your stats here.</p>
+                  </div>
+                )}
+              </>
+            )}
+          </GlassCard>
+        </motion.div>
+      </div>
+    </AnimatePresence>
+  );
 };

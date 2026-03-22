@@ -4,8 +4,21 @@
 
 [context.production.environment]
   NODE_VERSION = "20"
-  NPM_FLAGS = "--legacy-peer-deps"
-  CI = "false"
+  NPM_FLAGS    = "--legacy-peer-deps"
+  CI           = "false"
 
 [functions]
-  directory = "netlify/functions"
+  directory    = "netlify/functions"
+  node_bundler = "esbuild"
+
+# ── Scheduled functions (Netlify Cron) ────────────────────────────────────
+[[plugins]]
+package = "@netlify/plugin-functions-install-deps"
+
+# Expire old bookings + auto-free stuck stations every minute
+[functions.expire-bookings]
+  schedule = "* * * * *"
+
+# Clean up stale FCM tokens every day at 3 AM UTC
+[functions.cleanup-tokens]
+  schedule = "0 3 * * *"
