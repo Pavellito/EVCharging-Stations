@@ -79,9 +79,16 @@ export async function initPush() {
 
 import { toast } from 'sonner';
 
-// Foreground messages
-onMessage(getMessaging(app), (payload) => {
-  console.log("🔔 Foreground push:", payload);
-  const { title, body } = payload.notification || {};
-  if (title) toast.info(`${title}: ${body}`);
-});
+// Foreground messages — wrapped in try/catch so mobile browsers that don't
+// support Push API don't crash the entire app with a blank white page
+try {
+  if ("serviceWorker" in navigator && "PushManager" in window) {
+    onMessage(getMessaging(app), (payload) => {
+      console.log("🔔 Foreground push:", payload);
+      const { title, body } = payload.notification || {};
+      if (title) toast.info(`${title}: ${body}`);
+    });
+  }
+} catch (e) {
+  console.warn("Push messaging not available in this browser:", e.message);
+}
