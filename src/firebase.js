@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getMessaging } from 'firebase/messaging';
+import { getMessaging, isSupported } from 'firebase/messaging';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -11,8 +11,14 @@ const firebaseConfig = {
   appId:             import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app       = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
-const db        = getFirestore(app);
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
 
-export { app, messaging, db };
+// getMessaging() throws on iOS Safari and browsers without Push API support.
+// Use isSupported() to guard it — returns a Promise, so we export lazily.
+let messaging = null;
+isSupported().then((supported) => {
+  if (supported) messaging = getMessaging(app);
+}).catch(() => {});
+
+export { app, db, messaging };

@@ -3,37 +3,37 @@ import { initPush } from '../pushClient';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
+const canNotify = () => typeof Notification !== 'undefined';
+
 const PushDebug = ({ user }) => {
-    const [token, setToken] = useState(localStorage.getItem("fcmToken"));
-    const [permission, setPermission] = useState(Notification.permission);
+    const [token, setToken] = useState(() => {
+        try { return localStorage.getItem("fcmToken"); } catch { return null; }
+    });
+    const [permission, setPermission] = useState(() => canNotify() ? Notification.permission : 'unsupported');
     const [isIOS, setIsIOS] = useState(false);
     const [isStandalone, setIsStandalone] = useState(false);
-    const [serverToken, setServerToken] = useState(null);
 
     useEffect(() => {
-        // Detect iOS
         const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
         setIsIOS(ios);
-
-        // Detect Standalone (Home Screen)
-        const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+        const standalone = window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone;
         setIsStandalone(standalone);
+    }, []);
 
-        // Check verification on mount
-        if (user?.name) {
-            getDoc(doc(db, "pushTokens", user.name)).then(snap => {
-                if (snap.exists()) setServerToken(snap.data().token);
-            });
-        }
+    useEffect(() => {
+        if (!user?.name) return;
+        getDoc(doc(db, "pushTokens", user.name)).catch(() => {});
     }, [user]);
 
     const handleEnable = async () => {
         const t = await initPush();
         if (t) setToken(t);
-        setPermission(Notification.permission);
+        if (canNotify()) setPermission(Notification.permission);
     };
 
-    if (permission === 'granted' && token) return null; // Hide if all good
+    // Hide if push not supported on this browser, or already fully set up
+    if (permission === 'unsupported') return null;
+    if (permission === 'granted' && token) return null;
 
     return (
         <div className="fixed bottom-4 right-4 z-50 max-w-sm bg-slate-900 border border-slate-700 p-4 rounded-xl shadow-2xl text-white text-sm">
@@ -43,7 +43,6 @@ const PushDebug = ({ user }) => {
             </h3>
 
             <div className="space-y-2">
-                {/* iOS Instructions */}
                 {isIOS && !isStandalone && (
                     <div className="bg-blue-500/20 p-2 rounded border border-blue-500/30">
                         <p className="font-bold text-blue-300">⚠️ iOS Requirement:</p>
