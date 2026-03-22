@@ -4,11 +4,12 @@ import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc } from "firebas
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
-import { AnalyticsModal }     from "./components/AnalyticsModal";
-import { MapModal }           from "./components/MapModal";
+import { AnalyticsModal }   from "./components/AnalyticsModal";
+import { MapModal }         from "./components/MapModal";
 import { NotificationDrawer } from "./components/NotificationDrawer";
-import PushDebug              from "./components/PushDebug";
-import { useNotifications }   from "./hooks/useNotifications";
+import { ProfileSettings }  from "./components/ProfileSettings";
+import PushDebug            from "./components/PushDebug";
+import { useNotifications } from "./hooks/useNotifications";
 import "./App.css";
 
 const App = () => {
@@ -18,6 +19,7 @@ const App = () => {
   const [showAnalytics,  setShowAnalytics]  = useState(false);
   const [showMap,        setShowMap]        = useState(false);
   const [showNotifs,     setShowNotifs]     = useState(false);
+  const [showProfile,    setShowProfile]    = useState(false);
   const [formData,       setFormData]       = useState({ name: "" });
 
   // In-app notifications
@@ -176,6 +178,15 @@ const App = () => {
               )}
             </button>
 
+            {/* Profile avatar */}
+            <button
+              onClick={() => setShowProfile(true)}
+              className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white/10 hover:ring-white/30 transition-all flex-shrink-0"
+              title="Profile Settings"
+            >
+              {user?.name ? user.name.charAt(0).toUpperCase() : '?'}
+            </button>
+
             <div className="w-px h-4 bg-white/10 mx-1" />
 
             {/* Admin reset */}
@@ -223,6 +234,11 @@ const App = () => {
         unreadCount={unreadCount}
         onMarkAllRead={markAllRead}
         onMarkRead={markRead}
+      />
+      <ProfileSettings
+        isOpen={showProfile}
+        onClose={() => setShowProfile(false)}
+        user={user}
       />
       <PushDebug user={user} />
     </div>
