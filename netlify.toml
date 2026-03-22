@@ -12,9 +12,6 @@
   node_bundler = "esbuild"
 
 # ── Scheduled functions (Netlify Cron) ────────────────────────────────────
-[[plugins]]
-package = "@netlify/plugin-functions-install-deps"
-
 # Expire old bookings + auto-free stuck stations every minute
 [functions.expire-bookings]
   schedule = "* * * * *"
