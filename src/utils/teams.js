@@ -19,8 +19,6 @@ const STATUS_EMOJI = {
  * @param {{ stationId: string, status: string, user: string, duration?: number, message?: string }} payload
  */
 export const notifyTeams = async ({ stationId, status, user, duration, message }) => {
-  const webhookUrl = import.meta.env.VITE_TEAMS_WEBHOOK_URL;
-  if (!webhookUrl) return; // silently skip if not configured
 
   const emoji   = STATUS_EMOJI[status] || '📡';
   const summary = message || `${emoji} ${user} — ${status} at ${stationId}`;
@@ -47,7 +45,7 @@ export const notifyTeams = async ({ stationId, status, user, duration, message }
   };
 
   try {
-    const res = await fetch(webhookUrl, {
+    const res = await fetch('/.netlify/functions/send-teams', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
