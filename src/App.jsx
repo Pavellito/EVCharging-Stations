@@ -52,7 +52,11 @@ const App = () => {
     return () => unsub();
   }, []);
 
-  // Push init is triggered by user tap in PushDebug component (iOS requires user gesture)
+  // ── Init push notifications ──────────────────────────────────────────────
+  useEffect(() => {
+    if (!user?.name) return;
+    initPush().catch(console.error);
+  }, [user?.name]);
 
   // ── Admin reset ──────────────────────────────────────────────────────────
   const resetAllStations = async () => {
