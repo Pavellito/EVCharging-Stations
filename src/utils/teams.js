@@ -55,3 +55,26 @@ export const notifyTeams = async ({ stationId, status, user, duration, message }
     console.error('❌ Teams notification error:', err);
   }
 };
+
+/**
+ * sendTeamsDM — sends a personal Teams DM to a user via Power Automate.
+ * Looks up the user's email from Firestore users/{userName}.email
+ */
+export const sendTeamsDM = async ({ db, userName, title, message }) => {
+  if (!userName) return;
+  try {
+    const { getDoc, doc } = await import('firebase/firestore');
+    const snap = await getDoc(doc(db, 'users', userName));
+    if (!snap.exists()) return;
+    const email = snap.data().email;
+    if (!email) return; // user hasn't set their email yet
+
+    await fetch('/.netlify/functions/send-teams-dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, title, message }),
+    });
+  } catch (err) {
+    console.error('❌ Teams DM error:', err);
+  }
+};

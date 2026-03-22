@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { doc, updateDoc, addDoc, collection } from "firebase/firestore";
 import { db } from "../firebase";
-import { notifyTeams } from "../utils/teams";
+import { notifyTeams, sendTeamsDM } from "../utils/teams";
 import { sendPushToUser } from "../utils/push";
 
 export const useStationLogic = (station, user) => {
@@ -54,6 +54,7 @@ export const useStationLogic = (station, user) => {
 
         notifyTeams({ stationId: station.id, status: "ComingSoon", user: nextUser.name, duration: 0, message: msg });
         sendPushToUser({ db, userName: nextUser.name, title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
+        sendTeamsDM({ db, userName: nextUser.name, title: "Get Ready! ⚡", message: `${station.name} frees up in ~5 minutes. You're next!` });
         updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
       }
 
@@ -62,6 +63,7 @@ export const useStationLogic = (station, user) => {
         const msg = `⏰ Time's up at ${station.name}. ${station.user}, please release the cable.`;
         notifyTeams({ stationId: station.id, status: "Overdue", user: station.user || userName, duration: expectedDuration, message: msg });
         sendPushToUser({ db, userName: station.user, title: "Time's Up! 🔌", body: `Charging finished at ${station.name}. Please move your car.` });
+        sendTeamsDM({ db, userName: station.user, title: "Time's Up! 🔌", message: `Charging finished at ${station.name}. Please move your car.` });
         setLastOverdueAt(now);
       }
     }, 1000);
@@ -150,6 +152,8 @@ export const useStationLogic = (station, user) => {
         message: `🔔 ${nextUp.name}, it's your turn at ${station.name}! You have 5 min to confirm.` });
       sendPushToUser({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
         body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
+      sendTeamsDM({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
+        message: `You can now charge at ${station.name}. Open the app and confirm within 5 minutes.` });
     }
 
     await updateDoc(ref, payload);

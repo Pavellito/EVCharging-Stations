@@ -126,6 +126,7 @@ const CAR_COLORS = [
 
 export const ProfileSettings = ({ isOpen, onClose, user }) => {
   const [displayName, setDisplayName] = useState(user?.name || '');
+  const [email,       setEmail]       = useState('');
   const [carBrand,    setCarBrand]    = useState('');
   const [carModel,    setCarModel]    = useState('');
   const [carColor,    setCarColor]    = useState('');
@@ -139,6 +140,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
       if (snap.exists()) {
         const data = snap.data();
         setDisplayName(data.displayName || user.name);
+        setEmail(data.email      || '');
         setCarBrand(data.carBrand   || '');
         setCarModel(data.carModel   || '');
         setCarColor(data.carColor   || '');
@@ -152,7 +154,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
     try {
       await setDoc(
         doc(db, 'users', user.name),
-        { displayName, carBrand, carModel, carColor, updatedAt: Date.now() },
+        { displayName, email, carBrand, carModel, carColor, updatedAt: Date.now() },
         { merge: true }
       );
       setSaved(true);
@@ -205,6 +207,20 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:outline-none transition-all"
                 placeholder="Your name"
+              />
+            </div>
+
+            {/* Teams Email */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
+                Work Email <span className="normal-case font-normal text-slate-400">(for Teams notifications)</span>
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:outline-none transition-all"
+                placeholder="your.name@example.com"
               />
             </div>
 
