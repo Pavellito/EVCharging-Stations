@@ -21,9 +21,12 @@ const PushDebug = ({ user }) => {
     }, []);
 
     useEffect(() => {
-        if (!user?.name) return;
-        getDoc(doc(db, "pushTokens", user.name)).catch(() => {});
-    }, [user]);
+        // If permission already granted (e.g. returning user), re-register silently
+        // This is safe because it's not requesting NEW permission — just refreshing token
+        if (permission === 'granted' && user?.name) {
+            initPush().then((t) => { if (t) setToken(t); }).catch(() => {});
+        }
+    }, [user?.name]);
 
     const handleEnable = async () => {
         const t = await initPush();
