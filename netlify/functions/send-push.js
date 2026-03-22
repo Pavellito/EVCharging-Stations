@@ -5,10 +5,13 @@ const admin = require("firebase-admin");
 // To encode: cat your-service-account.json | base64
 // Paste result into Netlify → Site settings → Environment variables as FIREBASE_SERVICE_ACCOUNT_BASE64
 if (!admin.apps.length) {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
-  if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_BASE64 env var is not set");
-  const serviceAccount = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
-  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  admin.initializeApp({
+    credential: admin.credential.cert({
+      projectId:   process.env.FIREBASE_PROJECT_ID,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      privateKey:  (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n"),
+    }),
+  });
 }
 
 const db = admin.firestore();

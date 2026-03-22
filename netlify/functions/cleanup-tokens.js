@@ -6,10 +6,13 @@
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
-  if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT_BASE64 not set");
-  const serviceAccount = JSON.parse(Buffer.from(raw, "base64").toString("utf8"));
-  admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  admin.initializeApp({
+    credential: admin.credential.cert({
+      projectId:   process.env.FIREBASE_PROJECT_ID,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      privateKey:  (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n"),
+    }),
+  });
 }
 
 const db        = admin.firestore();
