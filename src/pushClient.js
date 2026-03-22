@@ -1,6 +1,6 @@
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
 import { app, db } from "./firebase"; // db is optional if you want to save token
-import { doc, setDoc } from "firebase/firestore"; // optional
+import { doc, setDoc, updateDoc, arrayUnion } from "firebase/firestore";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
@@ -27,8 +27,13 @@ async function registerSW() {
 async function saveTokenToFirestore(token) {
   try {
     const userId = JSON.parse(localStorage.getItem("userCredentials") || "{}")?.name || "anonymous";
-    // Overwrite entirely — one token per user, no stale accumulation
-    await setDoc(doc(db, "pushTokens", userId), { token, tokens: [token], updatedAt: Date.now() });
+    const ref = doc(db, "pushTokens", userId);
+    // arrayUnion adds token without duplicates — preserves tokens from ALL devices (iPhone + desktop)
+    try {
+      await updateDoc(ref, { token, tokens: arrayUnion(token), updatedAt: Date.now() });
+    } catch {
+      await setDoc(ref, { token, tokens: [token], updatedAt: Date.now() });
+    }
   } catch (e) {
     console.warn("Skipped saving token to Firestore:", e);
   }
