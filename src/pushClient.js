@@ -76,20 +76,11 @@ export async function initPush() {
   }
 }
 
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 
 // Foreground messages
 onMessage(getMessaging(app), (payload) => {
   console.log("🔔 Foreground push:", payload);
   const { title, body } = payload.notification || {};
-  if (title) {
-    toast.info(`${title}: ${body}`, {
-      position: "top-right",
-      autoClose: 10000,
-      hideProgressBar: false,
-      closeOnClick: true,
-      pauseOnHover: true,
-      draggable: true,
-    });
-  }
+  if (title) toast.info(`${title}: ${body}`);
 });
