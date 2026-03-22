@@ -26,9 +26,9 @@ async function registerSW() {
 
 async function saveTokenToFirestore(token) {
   try {
-    // OPTIONAL: store token by anonymous user or your signed-in user name/email
     const userId = JSON.parse(localStorage.getItem("userCredentials") || "{}")?.name || "anonymous";
-    await setDoc(doc(db, "pushTokens", userId), { token, updatedAt: Date.now() }, { merge: true });
+    // Overwrite entirely — one token per user, no stale accumulation
+    await setDoc(doc(db, "pushTokens", userId), { token, tokens: [token], updatedAt: Date.now() });
   } catch (e) {
     console.warn("Skipped saving token to Firestore:", e);
   }
@@ -60,12 +60,8 @@ export async function initPush() {
       return null;
     }
 
-    // cache only if changed
-    const prev = localStorage.getItem("fcmToken");
-    if (prev !== token) {
-      localStorage.setItem("fcmToken", token);
-      await saveTokenToFirestore(token); // optional
-    }
+    localStorage.setItem("fcmToken", token);
+    await saveTokenToFirestore(token);
 
     console.log("🔑 FCM token acquired");
     maybeShowOverlay(token);
