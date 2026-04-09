@@ -19,3 +19,7 @@
 # Clean up stale FCM tokens every day at 3 AM UTC
 [functions.cleanup-tokens]
   schedule = "0 3 * * *"
+
+# Release all stations to Free every day at 18:00 Israel time (15:00 UTC = 18:00 IDT)
+[functions.daily-reset]
+  schedule = "0 15 * * *"
