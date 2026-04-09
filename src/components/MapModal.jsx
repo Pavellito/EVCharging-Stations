@@ -35,9 +35,21 @@ const StatusLegend = () => (
 export const MapModal = ({ isOpen, onClose, stations = [] }) => {
   if (!isOpen) return null;
 
-  // Build a quick lookup map: id → status
+  // Build lookup maps: normalised id → status & user
   const statusMap = {};
-  stations.forEach((s) => { statusMap[s.id] = s.status; });
+  const userMap   = {};
+  stations.forEach((s) => {
+    const norm = s.id.toLowerCase().replace(/[\s-]+/g, '');
+    statusMap[s.id] = s.status;
+    statusMap[norm]  = s.status;
+    userMap[s.id]    = s.user;
+    userMap[norm]     = s.user;
+    if (s.name) {
+      const nameNorm = s.name.toLowerCase().replace(/[\s-]+/g, '');
+      statusMap[nameNorm] = s.status;
+      userMap[nameNorm]    = s.user;
+    }
+  });
 
   return (
     <AnimatePresence>
@@ -102,8 +114,10 @@ export const MapModal = ({ isOpen, onClose, stations = [] }) => {
 
                 {/* Live station pins */}
                 {STATION_LAYOUT.map((pin) => {
-                  const status = statusMap[pin.id] || 'Maintenance';
-                  const color  = STATUS_COLOR[status] || STATUS_COLOR.Maintenance;
+                  const normalKey = pin.id.toLowerCase().replace(/[\s-]+/g, '');
+                  const status    = statusMap[pin.id] || statusMap[normalKey] || 'Maintenance';
+                  const stUser    = userMap[pin.id]   || userMap[normalKey]   || '';
+                  const color     = STATUS_COLOR[status] || STATUS_COLOR.Maintenance;
 
                   return (
                     <g key={pin.id}>
@@ -119,7 +133,7 @@ export const MapModal = ({ isOpen, onClose, stations = [] }) => {
                       {/* Status text */}
                       <text x={pin.x} y={pin.y + 11} textAnchor="middle" fontSize="2.4"
                         fill={color} fontWeight="700" opacity="0.9">
-                        {status}
+                        {status === 'Occupied' && stUser ? stUser : status}
                       </text>
                     </g>
                   );
