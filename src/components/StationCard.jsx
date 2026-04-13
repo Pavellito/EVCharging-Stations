@@ -4,6 +4,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import { useStationLogic } from "../hooks/useStationLogic";
 import { GlassCard } from "./ui/GlassCard";
 import { ProgressRing } from "./ui/ProgressRing";
+import { CAR_BRANDS } from "./ProfileSettings";
 
 // Icons (Simple inline SVG for now)
 const IconClock = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
@@ -113,14 +114,33 @@ const StationCard = ({ station, user }) => {
               )}
 
               {station.user && (
-                <div className="mt-4 flex flex-col items-center gap-1 mx-auto w-fit">
+                <div className="mt-4 flex flex-col items-center gap-1.5 mx-auto w-fit">
                   <div className="flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
                     <IconUser className="w-4 h-4 text-slate-400" />
                     <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
                   </div>
-                  {station.userCar && (
-                    <span className="text-xs text-slate-400 font-medium">{station.userCar}</span>
-                  )}
+                  {station.userCarBrand && (() => {
+                    const brand = CAR_BRANDS.find(b => b.id === station.userCarBrand);
+                    return brand ? (
+                      <div className="flex items-center gap-1.5">
+                        <div
+                          className="w-5 h-5 rounded-full flex items-center justify-center overflow-hidden shadow-sm"
+                          style={{ backgroundColor: brand.bg }}
+                        >
+                          {brand.logo ? (
+                            <img src={brand.logo} alt={brand.name} className="w-3.5 h-3.5 object-contain" style={{ filter: brand.logoFilter }} loading="lazy" />
+                          ) : (
+                            <span className="text-white font-bold text-[7px]">{brand.name.slice(0, 2).toUpperCase()}</span>
+                          )}
+                        </div>
+                        <span className="text-xs text-slate-400 font-medium">
+                          {brand.name}{station.userCar ? ` ${station.userCar}` : ''}
+                        </span>
+                      </div>
+                    ) : station.userCar ? (
+                      <span className="text-xs text-slate-400 font-medium">{station.userCar}</span>
+                    ) : null;
+                  })()}
                 </div>
               )}
             </div>

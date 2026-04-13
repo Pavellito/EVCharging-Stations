@@ -4,7 +4,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 
 // ── Official brand logos from Wikimedia Commons ────────────────────────────
-const CAR_BRANDS = [
+export const CAR_BRANDS = [
   {
     id: 'tesla',
     name: 'Tesla',

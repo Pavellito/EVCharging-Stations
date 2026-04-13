@@ -130,14 +130,16 @@ export const useStationLogic = (station, user) => {
     setTimestamp(newTimestamp);
     setExpectedDuration(duration);
 
-    // Fetch car model when starting charging
+    // Fetch car info when starting charging
     let userCar = "";
+    let userCarBrand = "";
     if (newStatus === "Occupied" && userName) {
       try {
         const userDoc = await getDoc(doc(db, "users", userName));
         if (userDoc.exists()) {
           const data = userDoc.data();
-          userCar = [data.carBrand, data.carModel].filter(Boolean).join(" ");
+          userCarBrand = data.carBrand || "";
+          userCar = [data.carModel].filter(Boolean).join(" ");
         }
       } catch (e) { /* ignore */ }
     }
@@ -147,6 +149,7 @@ export const useStationLogic = (station, user) => {
       status:              newStatus,
       user:                newStatus === "Occupied" ? userName : "",
       userCar:             newStatus === "Occupied" ? userCar : "",
+      userCarBrand:        newStatus === "Occupied" ? userCarBrand : "",
       timestamp:           newTimestamp,
       duration,
       comingSoonNotified:  false,
