@@ -8,7 +8,7 @@ export const CAR_BRANDS = [
   {
     id: 'tesla',
     name: 'Tesla',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/b/bd/Tesla_Motors.svg',
+    logo: '/logos/tesla.svg',
     bg: '#CC0000',
     logoFilter: 'brightness(0) invert(1)',
   },
@@ -36,7 +36,7 @@ export const CAR_BRANDS = [
   {
     id: 'geely',
     name: 'Geely',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/d/d4/Geely_logo.svg',
+    logo: '/logos/geely.svg',
     bg: '#1B5E9B',
     logoFilter: 'none',
   },
@@ -64,14 +64,14 @@ export const CAR_BRANDS = [
   {
     id: 'chery',
     name: 'Chery',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/b/b6/Chery_logo.svg',
+    logo: '/logos/chery.svg',
     bg: '#C8102E',
     logoFilter: 'brightness(0) invert(1)',
   },
   {
     id: 'ora',
     name: 'Ora',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/0/0c/Ora_logo.svg',
+    logo: '/logos/ora.svg',
     bg: '#1A1A1A',
     logoFilter: 'brightness(0) invert(1)',
   },
@@ -99,7 +99,7 @@ export const CAR_BRANDS = [
   {
     id: 'mercedes',
     name: 'Mercedes',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/9/9e/Mercedes-Benz_Logo_2010.svg',
+    logo: '/logos/mercedes.svg',
     bg: '#1C1C1C',
     logoFilter: 'brightness(0) invert(1)',
   },
