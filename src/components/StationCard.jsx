@@ -113,9 +113,14 @@ const StationCard = ({ station, user }) => {
               )}
 
               {station.user && (
-                <div className="mt-4 flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full mx-auto w-fit">
-                  <IconUser className="w-4 h-4 text-slate-400" />
-                  <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
+                <div className="mt-4 flex flex-col items-center gap-1 mx-auto w-fit">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
+                    <IconUser className="w-4 h-4 text-slate-400" />
+                    <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
+                  </div>
+                  {station.userCar && (
+                    <span className="text-xs text-slate-400 font-medium">{station.userCar}</span>
+                  )}
                 </div>
               )}
             </div>
@@ -160,21 +165,22 @@ const StationCard = ({ station, user }) => {
               )}
             </div>
 
-            {/* Avatars */}
-            <div className="flex items-center gap-1 min-h-[24px]">
+            {/* Waitlist Names */}
+            <div className="flex flex-col gap-1 min-h-[24px]">
               {waitingList.length === 0 ? (
                 <span className="text-[10px] text-slate-400 italic">No one waiting</span>
               ) : (
-                <div className="flex -space-x-2 overflow-hidden py-1 pl-1">
+                <div className="flex flex-col gap-1">
                   {waitingList.slice(0, 5).map((u, i) => (
-                    <div key={i} title={u.name} className="inline-flex h-6 w-6 rounded-full ring-2 ring-white items-center justify-center text-[10px] font-bold text-white bg-gradient-to-br from-slate-600 to-slate-800 shadow-sm z-10">
-                      {u.name.charAt(0)}
+                    <div key={i} className="flex items-center gap-2">
+                      <div className="inline-flex h-5 w-5 shrink-0 rounded-full items-center justify-center text-[9px] font-bold text-white bg-gradient-to-br from-slate-600 to-slate-800 shadow-sm">
+                        {u.name.charAt(0)}
+                      </div>
+                      <span className="text-xs text-slate-600 font-medium truncate">{u.name}</span>
                     </div>
                   ))}
                   {waitingList.length > 5 && (
-                    <div className="inline-flex h-6 w-6 rounded-full ring-2 ring-white items-center justify-center text-[10px] font-bold text-slate-500 bg-slate-100 z-0">
-                      +{waitingList.length - 5}
-                    </div>
+                    <span className="text-[10px] text-slate-400 ml-7">+{waitingList.length - 5} more</span>
                   )}
                 </div>
               )}

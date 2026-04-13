@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { doc, updateDoc, addDoc, collection } from "firebase/firestore";
+import { doc, updateDoc, addDoc, collection, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { notifyTeams, sendTeamsDM } from "../utils/teams";
 import { sendPushToUser } from "../utils/push";
@@ -130,10 +130,23 @@ export const useStationLogic = (station, user) => {
     setTimestamp(newTimestamp);
     setExpectedDuration(duration);
 
+    // Fetch car model when starting charging
+    let userCar = "";
+    if (newStatus === "Occupied" && userName) {
+      try {
+        const userDoc = await getDoc(doc(db, "users", userName));
+        if (userDoc.exists()) {
+          const data = userDoc.data();
+          userCar = [data.carBrand, data.carModel].filter(Boolean).join(" ");
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     const ref     = doc(db, "stations", station.id);
     const payload = {
       status:              newStatus,
       user:                newStatus === "Occupied" ? userName : "",
+      userCar:             newStatus === "Occupied" ? userCar : "",
       timestamp:           newTimestamp,
       duration,
       comingSoonNotified:  false,
