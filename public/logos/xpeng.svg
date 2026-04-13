@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160">
+  <!-- Xpeng X-wing / butterfly mark — 4 tapered blades from center -->
+  <!-- Top-left blade -->
+  <path d="M95 76 C80 58 58 30 42 22 C36 19 30 22 34 28 C40 38 72 66 90 78 Z" fill="white"/>
+  <!-- Top-right blade -->
+  <path d="M105 76 C120 58 142 30 158 22 C164 19 170 22 166 28 C160 38 128 66 110 78 Z" fill="white"/>
+  <!-- Bottom-left blade -->
+  <path d="M95 84 C80 102 58 130 42 138 C36 141 30 138 34 132 C40 122 72 94 90 82 Z" fill="white"/>
+  <!-- Bottom-right blade -->
+  <path d="M105 84 C120 102 142 130 158 138 C164 141 170 138 166 132 C160 122 128 94 110 82 Z" fill="white"/>
+</svg>

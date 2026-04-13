@@ -123,10 +123,12 @@ const StationCard = ({ station, user }) => {
                 </div>
               ) : (
                 <>
-                  <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
-                    <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
-                    <span className="text-xs text-slate-500 font-medium">remaining</span>
+                  <div className="relative" style={{ width: 160, height: 160 }}>
+                    <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
+                      <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
+                      <span className="text-xs text-slate-500 font-medium">remaining</span>
+                    </div>
                   </div>
                 </>
               )}
@@ -140,18 +142,18 @@ const StationCard = ({ station, user }) => {
                   {carBrand && (() => {
                     const brand = CAR_BRANDS.find(b => b.id === carBrand);
                     return brand ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2.5">
                         <div
-                          className="w-5 h-5 rounded-full flex items-center justify-center overflow-hidden shadow-sm"
+                          className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden shadow-md ring-2 ring-white"
                           style={{ backgroundColor: brand.bg }}
                         >
                           {brand.logo ? (
-                            <img src={brand.logo} alt={brand.name} className="w-3.5 h-3.5 object-contain" style={{ filter: brand.logoFilter }} loading="lazy" />
+                            <img src={brand.logo} alt={brand.name} className="w-6 h-6 object-contain" style={{ filter: brand.logoFilter }} loading="lazy" />
                           ) : (
-                            <span className="text-white font-bold text-[7px]">{brand.name.slice(0, 2).toUpperCase()}</span>
+                            <span className="text-white font-bold text-[11px]">{brand.name.slice(0, 2).toUpperCase()}</span>
                           )}
                         </div>
-                        <span className="text-xs text-slate-400 font-medium">
+                        <span className="text-sm text-slate-600 font-semibold">
                           {brand.name}{carModel ? ` ${carModel}` : ''}
                         </span>
                       </div>

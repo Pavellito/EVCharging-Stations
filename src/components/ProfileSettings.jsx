@@ -50,16 +50,16 @@ export const CAR_BRANDS = [
   {
     id: 'zeekr',
     name: 'Zeekr',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/1/1e/Zeekr_logo.svg',
+    logo: '/logos/zeekr.png',
     bg: '#000000',
-    logoFilter: 'brightness(0) invert(1)',
+    logoFilter: '',
   },
   {
     id: 'xpeng',
     name: 'Xpeng',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/c/ca/XPeng_logo.svg',
-    bg: '#1F2937',
-    logoFilter: 'brightness(0) invert(1)',
+    logo: '/logos/xpeng.png',
+    bg: '#1a1a2e',
+    logoFilter: '',
   },
   {
     id: 'chery',
@@ -78,9 +78,9 @@ export const CAR_BRANDS = [
   {
     id: 'jaecoo',
     name: 'Jaecoo',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Jaecoo_wordmark.svg',
+    logo: '/logos/jaecoo.png',
     bg: '#111827',
-    logoFilter: 'brightness(0) invert(1)',
+    logoFilter: '',
   },
   {
     id: 'audi',
