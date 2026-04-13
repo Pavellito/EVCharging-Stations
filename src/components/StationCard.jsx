@@ -49,9 +49,9 @@ const StationCard = ({ station, user }) => {
     }).catch(() => {});
   }, [station.user, station.userCarBrand]);
 
-  // Resolved car info: prefer station doc, fallback to fetched profile
+  // Resolved car info: if station has brand, use station fields; otherwise use fetched profile
   const carBrand = station.userCarBrand || fetchedCar.brand;
-  const carModel = station.userCar || fetchedCar.model;
+  const carModel = station.userCarBrand ? (station.userCar || "") : fetchedCar.model;
 
   // Derived UI values
   const isOccupied = status === "Occupied";
