@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../firebase";
 import { useStationLogic } from "../hooks/useStationLogic";
 import { GlassCard } from "./ui/GlassCard";
 import { ProgressRing } from "./ui/ProgressRing";
@@ -34,6 +36,22 @@ const StationCard = ({ station, user }) => {
   // Local UI state for modals
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
+
+  // Fallback: fetch car info from user profile if not on station doc
+  const [fetchedCar, setFetchedCar] = useState({ brand: "", model: "" });
+  useEffect(() => {
+    if (!station.user || station.userCarBrand) { setFetchedCar({ brand: "", model: "" }); return; }
+    getDoc(doc(db, "users", station.user)).then((snap) => {
+      if (snap.exists()) {
+        const d = snap.data();
+        setFetchedCar({ brand: d.carBrand || "", model: d.carModel || "" });
+      }
+    }).catch(() => {});
+  }, [station.user, station.userCarBrand]);
+
+  // Resolved car info: prefer station doc, fallback to fetched profile
+  const carBrand = station.userCarBrand || fetchedCar.brand;
+  const carModel = station.userCar || fetchedCar.model;
 
   // Derived UI values
   const isOccupied = status === "Occupied";
@@ -119,8 +137,8 @@ const StationCard = ({ station, user }) => {
                     <IconUser className="w-4 h-4 text-slate-400" />
                     <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
                   </div>
-                  {station.userCarBrand && (() => {
-                    const brand = CAR_BRANDS.find(b => b.id === station.userCarBrand);
+                  {carBrand && (() => {
+                    const brand = CAR_BRANDS.find(b => b.id === carBrand);
                     return brand ? (
                       <div className="flex items-center gap-1.5">
                         <div
@@ -134,11 +152,11 @@ const StationCard = ({ station, user }) => {
                           )}
                         </div>
                         <span className="text-xs text-slate-400 font-medium">
-                          {brand.name}{station.userCar ? ` ${station.userCar}` : ''}
+                          {brand.name}{carModel ? ` ${carModel}` : ''}
                         </span>
                       </div>
-                    ) : station.userCar ? (
-                      <span className="text-xs text-slate-400 font-medium">{station.userCar}</span>
+                    ) : carModel ? (
+                      <span className="text-xs text-slate-400 font-medium">{carModel}</span>
                     ) : null;
                   })()}
                 </div>
