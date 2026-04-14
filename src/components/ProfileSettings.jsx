@@ -22,9 +22,9 @@ export const CAR_BRANDS = [
   {
     id: 'hyundai',
     name: 'Hyundai',
-    logo: '/logos/hyundai.svg',
+    logo: '/logos/hyundai.png',
     bg: '#002C5F',
-    logoFilter: 'brightness(0) invert(1)',
+    logoFilter: '',
   },
   {
     id: 'kia',
@@ -71,9 +71,9 @@ export const CAR_BRANDS = [
   {
     id: 'ora',
     name: 'Ora',
-    logo: '/logos/ora.svg',
+    logo: '/logos/ora.png',
     bg: '#1A1A1A',
-    logoFilter: 'brightness(0) invert(1) brightness(2)',
+    logoFilter: 'brightness(0) invert(1)',
   },
   {
     id: 'jaecoo',
@@ -99,9 +99,9 @@ export const CAR_BRANDS = [
   {
     id: 'mercedes',
     name: 'Mercedes',
-    logo: '/logos/mercedes.svg',
+    logo: '/logos/mercedes.png',
     bg: '#1C1C1C',
-    logoFilter: 'brightness(0) invert(1) brightness(2)',
+    logoFilter: '',
   },
   {
     id: 'other',
