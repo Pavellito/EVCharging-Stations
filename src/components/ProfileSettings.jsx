@@ -80,7 +80,7 @@ export const CAR_BRANDS = [
     name: 'Jaecoo',
     logo: '/logos/jaecoo.png',
     bg: '#111827',
-    logoFilter: '',
+    logoFilter: 'brightness(0) invert(1)',
   },
   {
     id: 'audi',
