@@ -3,6 +3,7 @@ import { doc, updateDoc, addDoc, collection, getDoc, runTransaction } from "fire
 import { db } from "../firebase";
 import { notifyTeams, sendTeamsDM } from "../utils/teams";
 import { sendPushToUser } from "../utils/push";
+import { haptic } from "../utils/haptics";
 
 export const useStationLogic = (station, user) => {
   const userName = user?.name || "";
@@ -346,6 +347,8 @@ export const useStationLogic = (station, user) => {
 
     await updateDoc(ref, payload);
     notifyTeams({ stationId: station.id, status: newStatus, user: userName || "Admin", duration });
+    if (newStatus === "Occupied") haptic.success();
+    else if (newStatus === "Free")  haptic.tap();
   };
 
   const handleBookingSubmit = async (date) => {
@@ -453,6 +456,7 @@ export const useStationLogic = (station, user) => {
   };
 
   const handleExtendSession = async (addMinutes) => {
+    haptic.tap();
     const extra = Number(addMinutes);
     if (!Number.isFinite(extra) || extra <= 0) return;
     if (status !== "Occupied" || station.user !== userName) {
@@ -501,6 +505,7 @@ export const useStationLogic = (station, user) => {
   };
 
   const handleConfirmTurn = async () => {
+    haptic.success();
     const updated = waitingList.map((e, i) =>
       i === 0 && e.name === userName ? { ...e, confirmed: true } : e
     );

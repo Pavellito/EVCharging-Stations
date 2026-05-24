@@ -5,6 +5,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useStationLogic } from "../hooks/useStationLogic";
 import { useI18n } from "../i18n";
+import { Confetti } from "./Confetti";
 import { GlassCard } from "./ui/GlassCard";
 import { ProgressRing } from "./ui/ProgressRing";
 import { CAR_BRANDS } from "./ProfileSettings";
@@ -54,6 +55,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
     return Number.isFinite(saved) && saved > 0 ? saved : 60;
   });
   const [customHours, setCustomHours] = useState("");
+  const [showConfetti, setShowConfetti] = useState(false);
 
   // Filter upcoming bookings (end is in the future)
   const upcomingBookings = (bookings || [])
@@ -122,6 +124,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
   return (
     <div className="h-full perspective-1000 group/3d"> {/* 3D Container */}
+      <Confetti active={showConfetti} onDone={() => setShowConfetti(false)} />
       <GlassCard className="flex flex-col h-full justify-between transition-all duration-500 transform-style-3d group-hover/3d:rotate-x-2 group-hover/3d:rotate-y-2 group-hover/3d:scale-[1.02] group-hover/3d:shadow-2xl group-hover/3d:shadow-blue-500/20">
         {/* Audio Elements */}
         <audio id={`overdue-audio-${station.id}`} src="/sounds/release-reminder-friendly.mp3" preload="auto" />
@@ -416,7 +419,10 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
             {/* Stop Charging */}
             {isOccupied && (
-              <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all">
+              <button
+                onClick={() => { if (isMyActiveSession) setShowConfetti(true); handleStatusChange("Free"); }}
+                className="col-span-2 py-2 px-4 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all"
+              >
                 {t("card.stopCharging")}
               </button>
             )}

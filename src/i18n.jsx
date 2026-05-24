@@ -151,6 +151,23 @@ const DICTS = {
     // ETA chips
     "eta.label":            "ETA:",
     "eta.clear":            "Clear",
+    // Pull to refresh
+    "ptr.pull":             "Pull to refresh",
+    "ptr.release":          "Release to refresh",
+    "ptr.refreshing":       "Refreshing…",
+    // Onboarding
+    "tour.skip":            "Skip",
+    "tour.next":            "Next",
+    "tour.done":            "Got it!",
+    "tour.step1.title":     "Real-time station status",
+    "tour.step1.body":      "Free, occupied, booked — updated live for everyone in the office.",
+    "tour.step2.title":     "Join the waitlist",
+    "tour.step2.body":      "Tap + Join on any station and we'll notify you when it's your turn.",
+    "tour.step3.title":     "Set your profile",
+    "tour.step3.body":      "Add your car, email, an emoji avatar and quiet hours from this menu.",
+    // Daily digest
+    "profile.digest":       "Daily morning digest",
+    "profile.digestHint":   "One push at 08:00 with how many stations are free.",
   },
   he: {
     "app.title":            "EV Charging",
@@ -302,6 +319,23 @@ const DICTS = {
     // ETA chips
     "eta.label":            "הגעה:",
     "eta.clear":            "נקה",
+    // Pull to refresh
+    "ptr.pull":             "משוך לרענון",
+    "ptr.release":          "שחרר לרענון",
+    "ptr.refreshing":       "מרענן…",
+    // Onboarding
+    "tour.skip":            "דלג",
+    "tour.next":            "הבא",
+    "tour.done":            "הבנתי!",
+    "tour.step1.title":     "סטטוס עמדות בזמן אמת",
+    "tour.step1.body":      "פנויה, תפוסה, מוזמנת — מתעדכן בזמן אמת לכל המשרד.",
+    "tour.step2.title":     "הצטרף לרשימת ההמתנה",
+    "tour.step2.body":      "הקש על + הצטרף בכל עמדה ונודיע לך כשמגיע התור שלך.",
+    "tour.step3.title":     "הגדר את הפרופיל שלך",
+    "tour.step3.body":      "הוסף את הרכב, האימייל, אווטאר ושעות שקט מהתפריט הזה.",
+    // Daily digest
+    "profile.digest":       "סיכום בוקר יומי",
+    "profile.digestHint":   "התראה אחת ב-08:00 עם מספר העמדות הפנויות.",
   },
 };
 

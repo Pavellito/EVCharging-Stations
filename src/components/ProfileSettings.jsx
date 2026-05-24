@@ -141,6 +141,8 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
   // Avatar
   const [avatarEmoji, setAvatarEmoji] = useState('');
   const [avatarColor, setAvatarColor] = useState('#3B82F6');
+  // Daily digest opt-in
+  const [dailyDigest, setDailyDigest] = useState(false);
 
   // Load existing profile from Firestore
   useEffect(() => {
@@ -159,6 +161,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
         setQuietEnd(q.end || '07:00');
         setAvatarEmoji(data.avatarEmoji || '');
         setAvatarColor(data.avatarColor || '#3B82F6');
+        setDailyDigest(data.dailyDigest === true);
       }
     });
   }, [isOpen, user?.name]);
@@ -173,6 +176,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
           displayName, email, carBrand, carModel, carColor,
           quietHours: { enabled: quietEnabled, start: quietStart, end: quietEnd },
           avatarEmoji, avatarColor,
+          dailyDigest,
           updatedAt: Date.now(),
         },
         { merge: true }
@@ -430,6 +434,24 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Daily morning digest */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  {t('profile.digest')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setDailyDigest((v) => !v)}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${dailyDigest ? 'bg-blue-600' : 'bg-slate-300'}`}
+                  aria-pressed={dailyDigest}
+                >
+                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${dailyDigest ? 'left-5' : 'left-0.5'}`} />
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500">{t('profile.digestHint')}</p>
             </div>
           </div>
 

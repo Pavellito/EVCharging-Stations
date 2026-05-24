@@ -10,8 +10,10 @@ import { NotificationDrawer } from "./components/NotificationDrawer";
 import { ProfileSettings }  from "./components/ProfileSettings";
 import { AdminPanel }       from "./components/AdminPanel";
 import { InstallPrompt }    from "./components/InstallPrompt";
+import { OnboardingTour }   from "./components/OnboardingTour";
 import PushDebug            from "./components/PushDebug";
 import { useI18n }          from "./i18n";
+import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
 import "./App.css";
 
@@ -28,6 +30,14 @@ const App = () => {
   const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
   const [avgSessionMin,  setAvgSessionMin]  = useState(60); // rolling avg for wait predictions
+
+  const refresh = async () => {
+    try {
+      const snap = await getDocs(collection(db, "stations"));
+      setStations(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    } catch {}
+  };
+  const { distance: pullDist, refreshing, ready: pullReady, threshold: pullThreshold } = usePullToRefresh(refresh);
 
   // In-app notifications
   const { notifications, unreadCount, markAllRead, markRead } = useNotifications(user?.name);
@@ -248,6 +258,24 @@ const App = () => {
         </div>
       </header>
 
+      {/* ── Pull-to-refresh indicator ────────────────────────────────────── */}
+      {(pullDist > 0 || refreshing) && (
+        <div
+          className="fixed top-16 left-0 right-0 z-30 flex items-center justify-center pointer-events-none transition-opacity"
+          style={{ height: Math.min(pullDist, 80), opacity: Math.min(1, pullDist / pullThreshold) }}
+        >
+          <div className="bg-slate-900/90 text-white rounded-full px-3 py-1.5 text-xs font-bold shadow-lg flex items-center gap-2">
+            <span
+              className={refreshing ? "inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" : "inline-block"}
+              style={!refreshing ? { transform: `rotate(${Math.min(180, (pullDist / pullThreshold) * 180)}deg)`, transition: "transform 0.1s" } : {}}
+            >
+              {!refreshing && "↓"}
+            </span>
+            <span>{refreshing ? t("ptr.refreshing") : pullReady ? t("ptr.release") : t("ptr.pull")}</span>
+          </div>
+        </div>
+      )}
+
       {/* ── Broadcast banner ─────────────────────────────────────────────── */}
       {broadcast && (
         <div className="relative z-30 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-medium px-4 py-2 text-center shadow-md">
@@ -297,6 +325,7 @@ const App = () => {
       />
       <AdminPanel isOpen={showAdmin} onClose={() => setShowAdmin(false)} />
       <InstallPrompt />
+      <OnboardingTour enabled={!!user?.name && !showForm} />
       <PushDebug user={user} />
     </div>
   );
