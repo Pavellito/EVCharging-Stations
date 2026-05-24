@@ -4,6 +4,7 @@ import "react-datepicker/dist/react-datepicker.css";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useStationLogic } from "../hooks/useStationLogic";
+import { useI18n } from "../i18n";
 import { GlassCard } from "./ui/GlassCard";
 import { ProgressRing } from "./ui/ProgressRing";
 import { CAR_BRANDS } from "./ProfileSettings";
@@ -13,7 +14,8 @@ const IconClock = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" strok
 const IconUser = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>);
 const IconCalendar = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>);
 
-const StationCard = ({ station, user }) => {
+const StationCard = ({ station, user, avgSessionMin = 60 }) => {
+  const { t } = useI18n();
   const {
     status,
     expectedDuration,
@@ -33,13 +35,22 @@ const StationCard = ({ station, user }) => {
     handleConfirmTurn,
     handleScheduleBooking,
     handleCancelScheduledBooking,
+    handleExtendSession,
     toggleAudio
   } = useStationLogic(station, user);
+
+  const isMyActiveSession = status === "Occupied" && station.user === user?.name;
 
   // Local UI state for modals
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date(Date.now() + 30 * 60_000));
   const [selectedDuration, setSelectedDuration] = useState(60); // minutes
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [pickerDuration, setPickerDuration] = useState(() => {
+    const saved = Number(localStorage.getItem("lastChargeDuration"));
+    return Number.isFinite(saved) && saved > 0 ? saved : 60;
+  });
+  const [customHours, setCustomHours] = useState("");
 
   // Filter upcoming bookings (end is in the future)
   const upcomingBookings = (bookings || [])
@@ -75,13 +86,25 @@ const StationCard = ({ station, user }) => {
   // Progress Ring Data
   let progress = 0;
   let remainingText = "";
+  let remainingMin = 0;
   if (isOccupied && expectedDuration > 0) {
     const totalSeconds = expectedDuration * 60;
     progress = Math.min(100, (elapsed / totalSeconds) * 100);
     const remainingSec = Math.max(0, totalSeconds - elapsed);
     const m = Math.floor(remainingSec / 60);
+    remainingMin = m;
     remainingText = `${m} min`;
   }
+
+  // Wait-time prediction: remaining on current session + (queue ahead × avg session)
+  const queueAheadOfMe = (() => {
+    if (!Array.isArray(waitingList) || waitingList.length === 0) return 0;
+    const myIdx = waitingList.findIndex((e) => e.name === (user?.name || ""));
+    return myIdx === -1 ? waitingList.length : myIdx;
+  })();
+  const estimatedWaitMin = isOccupied
+    ? remainingMin + queueAheadOfMe * avgSessionMin
+    : queueAheadOfMe * avgSessionMin;
 
   // Status Colors (Vibrant on White)
   const statusColor =
@@ -107,7 +130,7 @@ const StationCard = ({ station, user }) => {
             <h2 className="text-xl font-bold text-slate-800 tracking-tight">{station.name}</h2>
             <div className="flex items-center gap-2 mt-1">
               <span className={`h-2.5 w-2.5 rounded-full ${statusDot} animate-pulse shadow-sm`}></span>
-              <span className={`text-sm font-bold ${statusColor} uppercase tracking-wider`}>{status}</span>
+              <span className={`text-sm font-bold ${statusColor} uppercase tracking-wider`}>{t(`status.${status}`)}</span>
             </div>
           </div>
 
@@ -131,8 +154,8 @@ const StationCard = ({ station, user }) => {
                   <div className="w-24 h-24 rounded-full bg-red-500/20 flex items-center justify-center mb-2 shadow-[0_0_30px_rgba(239,68,68,0.6)]">
                     <span className="text-4xl">⚠️</span>
                   </div>
-                  <h3 className="text-red-500 font-black text-xl tracking-tighter uppercase animate-bounce">Release Cable</h3>
-                  <p className="text-xs text-red-400 font-bold mt-1">Time Exceeded!</p>
+                  <h3 className="text-red-500 font-black text-xl tracking-tighter uppercase animate-bounce">{t("card.releaseCable")}</h3>
+                  <p className="text-xs text-red-400 font-bold mt-1">{t("card.timeExceeded")}</p>
                 </div>
               ) : (
                 <>
@@ -140,7 +163,7 @@ const StationCard = ({ station, user }) => {
                     <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
                       <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
-                      <span className="text-xs text-slate-500 font-medium">remaining</span>
+                      <span className="text-xs text-slate-500 font-medium">{t("card.remaining")}</span>
                     </div>
                   </div>
                 </>
@@ -190,23 +213,23 @@ const StationCard = ({ station, user }) => {
               <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
                 <IconClock className="w-8 h-8" />
               </div>
-              <div className="text-lg font-bold text-slate-800">Reserved for {reservedHolder.name}</div>
+              <div className="text-lg font-bold text-slate-800">{t("card.reservedFor", { name: reservedHolder.name })}</div>
               <div className="text-xs text-amber-600 font-semibold mt-1">
-                {reservedHolder.confirmed ? "Confirmed — starting soon" : "Awaiting confirmation"}
+                {reservedHolder.confirmed ? t("card.confirmed") : t("card.awaitingConfirm")}
               </div>
             </div>
           ) : (
             <div className="text-center">
               <button
-                onClick={() => handleStatusChange("Occupied")}
+                onClick={() => setShowStartPicker(true)}
                 className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-white rounded-lg bg-gradient-to-br from-teal-400 to-lime-500 group-hover:from-teal-300 group-hover:to-lime-400 focus:ring-4 focus:outline-none focus:ring-lime-200 shadow-lg shadow-lime-500/30"
               >
                 <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-slate-900 rounded-md group-hover:bg-opacity-0 font-bold text-lg">
-                  {reservedForMe ? "Start My Turn" : "Start Charging"}
+                  {reservedForMe ? t("card.startMyTurn") : t("card.startCharging")}
                 </span>
               </button>
               <p className="text-xs text-slate-400 mt-2 font-medium">
-                {reservedForMe ? "Your turn — go ahead!" : "Available for immediate use"}
+                {reservedForMe ? t("card.yourTurn") : t("card.available")}
               </p>
             </div>
           )}
@@ -218,14 +241,21 @@ const StationCard = ({ station, user }) => {
           {/* Universal Waitlist Section */}
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
             <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Waitlist ({waitingList.length})</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t("card.waitlist")} ({waitingList.length})</span>
+                {(isOccupied || waitingList.length > 0) && estimatedWaitMin > 0 && (
+                  <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-full">
+                    ~{estimatedWaitMin < 60 ? `${estimatedWaitMin}m` : `${(estimatedWaitMin / 60).toFixed(1)}h`} wait
+                  </span>
+                )}
+              </div>
               {meOnWaitlist ? (
                 <button onClick={handleLeaveWaitingList} className="text-xs text-red-500 font-bold hover:bg-red-50 px-2 py-1 rounded transition-colors">
-                  Leave
+                  {t("card.leave")}
                 </button>
               ) : (
                 <button onClick={handleJoinWaitingList} className="text-xs text-blue-600 font-bold hover:bg-blue-50 px-2 py-1 rounded transition-colors">
-                  + Join
+                  {t("card.join")}
                 </button>
               )}
             </div>
@@ -233,7 +263,7 @@ const StationCard = ({ station, user }) => {
             {/* Waitlist Names */}
             <div className="flex flex-col gap-1 min-h-[24px]">
               {waitingList.length === 0 ? (
-                <span className="text-[10px] text-slate-400 italic">No one waiting</span>
+                <span className="text-[10px] text-slate-400 italic">{t("card.noOneWaiting")}</span>
               ) : (
                 <div className="flex flex-col gap-1">
                   {waitingList.slice(0, 5).map((u, i) => (
@@ -255,7 +285,7 @@ const StationCard = ({ station, user }) => {
             {countdown !== null && countdown > 0 && waitingList[0]?.name === user?.name && !waitingList[0]?.confirmed && (
               <div className="mt-2 animate-bounce">
                 <button onClick={handleConfirmTurn} className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs rounded-lg font-bold shadow-md transition-transform transform active:scale-95 flex items-center justify-center gap-1">
-                  <span>Confirm Turn</span>
+                  <span>{t("card.confirmTurn")}</span>
                   <span className="bg-emerald-700/30 px-1.5 rounded text-[10px]">{Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')}</span>
                 </button>
               </div>
@@ -271,7 +301,7 @@ const StationCard = ({ station, user }) => {
                 className="col-span-1 relative flex items-center justify-center gap-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
               >
                 <IconCalendar className="w-4 h-4 text-slate-400 group-hover/cal:text-blue-500 transition-colors" />
-                <span>Book Time</span>
+                <span>{t("card.bookTime")}</span>
                 {upcomingBookings.length > 0 && (
                   <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-blue-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                     {upcomingBookings.length}
@@ -283,20 +313,100 @@ const StationCard = ({ station, user }) => {
             {/* Cancel Booking */}
             {status === 'Booking' && (
               <button onClick={handleCancelBooking} className="col-span-1 py-2 px-3 bg-white border border-red-100 hover:bg-red-50 text-red-500 rounded-xl text-xs font-bold shadow-sm transition-all">
-                Cancel
+                {t("card.cancel")}
               </button>
+            )}
+
+            {/* Extend Session (only for the current charging user) */}
+            {isMyActiveSession && (
+              <div className="col-span-2 flex gap-2">
+                <button
+                  onClick={() => handleExtendSession(15)}
+                  className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                >
+                  +15 min
+                </button>
+                <button
+                  onClick={() => handleExtendSession(30)}
+                  className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                >
+                  +30 min
+                </button>
+                <button
+                  onClick={() => handleExtendSession(60)}
+                  className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                >
+                  +1 h
+                </button>
+              </div>
             )}
 
             {/* Stop Charging */}
             {isOccupied && (
               <button onClick={() => handleStatusChange("Free")} className="col-span-2 py-2 px-4 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all">
-                Stop Charging
+                {t("card.stopCharging")}
               </button>
             )}
           </div>
         </div>
 
         {/* Modals */}
+        {showStartPicker && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
+              <h3 className="text-lg font-bold text-gray-900 mb-1">How long are you charging?</h3>
+              <p className="text-xs text-slate-500 mb-4">{station.name}</p>
+
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                {[30, 60, 90, 120, 150, 180].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => { setPickerDuration(m); setCustomHours(""); }}
+                    className={`py-3 rounded-xl text-sm font-bold border transition-all ${pickerDuration === m && !customHours
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-md"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-emerald-300"}`}
+                  >
+                    {m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${(m / 60).toFixed(1)} h`}
+                  </button>
+                ))}
+              </div>
+
+              <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">Or custom (hours)</label>
+              <input
+                type="number"
+                step="0.25"
+                min="0.25"
+                max="8"
+                placeholder="e.g. 1.25"
+                value={customHours}
+                onChange={(e) => setCustomHours(e.target.value)}
+                className="w-full p-2 border border-gray-200 rounded-lg mb-5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => setShowStartPicker(false)}
+                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    const customMin = customHours ? parseFloat(customHours) * 60 : NaN;
+                    const finalMin = Number.isFinite(customMin) && customMin > 0 ? customMin : pickerDuration;
+                    setShowStartPicker(false);
+                    handleStatusChange("Occupied", finalMin);
+                  }}
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg font-bold shadow-lg shadow-emerald-500/30 transition-all"
+                >
+                  Start ⚡
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {showBooking && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">

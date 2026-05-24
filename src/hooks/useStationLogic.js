@@ -246,7 +246,7 @@ export const useStationLogic = (station, user) => {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
-  const handleStatusChange = async (newStatus) => {
+  const handleStatusChange = async (newStatus, presetDurationMinutes) => {
     if (newStatus === "Free" && station.user && station.user !== userName) {
       alert("Only the person charging can mark this station as Free.");
       return;
@@ -269,9 +269,15 @@ export const useStationLogic = (station, user) => {
 
     let duration = 0;
     if (newStatus === "Occupied") {
-      const hours = prompt("Expected charging time in hours (e.g. 1.5):");
-      if (!hours || isNaN(hours)) return;
-      duration = parseFloat(hours) * 60;
+      if (Number.isFinite(presetDurationMinutes) && presetDurationMinutes > 0) {
+        duration = presetDurationMinutes;
+      } else {
+        const hours = prompt("Expected charging time in hours (e.g. 1.5):");
+        if (!hours || isNaN(hours)) return;
+        duration = parseFloat(hours) * 60;
+      }
+      // Remember user's last choice
+      try { localStorage.setItem("lastChargeDuration", String(duration)); } catch {}
     }
 
     // Write session record when stopping
@@ -431,6 +437,26 @@ export const useStationLogic = (station, user) => {
     notifyTeams({ stationId: station.id, status: "LeftWaiting", user: userName });
   };
 
+  const handleExtendSession = async (addMinutes) => {
+    const extra = Number(addMinutes);
+    if (!Number.isFinite(extra) || extra <= 0) return;
+    if (status !== "Occupied" || station.user !== userName) {
+      alert("Only the active user can extend the session.");
+      return;
+    }
+    const currentDuration = Number(expectedDuration) || 0;
+    const newDuration = currentDuration + extra;
+    if (newDuration > 8 * 60) { alert("Max session length is 8 hours."); return; }
+
+    await updateDoc(doc(db, "stations", station.id), {
+      duration:          newDuration,
+      escalationLevel:   0, // reset escalation since they're no longer overdue
+    });
+    setExpectedDuration(newDuration);
+    notifyTeams({ stationId: station.id, status: "Occupied", user: userName, duration: newDuration,
+      message: `⏱️ ${userName} extended ${station.name} by ${extra} min (new total ${newDuration} min).` });
+  };
+
   const handleConfirmTurn = async () => {
     const updated = waitingList.map((e, i) =>
       i === 0 && e.name === userName ? { ...e, confirmed: true } : e
@@ -452,6 +478,7 @@ export const useStationLogic = (station, user) => {
     handleStatusChange, handleBookingSubmit, handleCancelBooking,
     handleJoinWaitingList, handleLeaveWaitingList, handleConfirmTurn,
     handleScheduleBooking, handleCancelScheduledBooking,
+    handleExtendSession,
     toggleAudio,
   };
 };

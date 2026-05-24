@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
-import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc, query, where, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
@@ -8,11 +8,15 @@ import { AnalyticsModal }   from "./components/AnalyticsModal";
 import { MapModal }         from "./components/MapModal";
 import { NotificationDrawer } from "./components/NotificationDrawer";
 import { ProfileSettings }  from "./components/ProfileSettings";
+import { AdminPanel }       from "./components/AdminPanel";
+import { InstallPrompt }    from "./components/InstallPrompt";
 import PushDebug            from "./components/PushDebug";
+import { useI18n }          from "./i18n";
 import { useNotifications } from "./hooks/useNotifications";
 import "./App.css";
 
 const App = () => {
+  const { t, lang, setLang } = useI18n();
   const [stations,       setStations]       = useState([]);
   const [user,           setUser]           = useState({ name: "" });
   const [showForm,       setShowForm]       = useState(false);
@@ -20,7 +24,10 @@ const App = () => {
   const [showMap,        setShowMap]        = useState(false);
   const [showNotifs,     setShowNotifs]     = useState(false);
   const [showProfile,    setShowProfile]    = useState(false);
+  const [showAdmin,      setShowAdmin]      = useState(false);
+  const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
+  const [avgSessionMin,  setAvgSessionMin]  = useState(60); // rolling avg for wait predictions
 
   // In-app notifications
   const { notifications, unreadCount, markAllRead, markRead } = useNotifications(user?.name);
@@ -41,7 +48,7 @@ const App = () => {
     localStorage.setItem("userCredentials", JSON.stringify(userData));
     setShowForm(false);
     await setDoc(doc(db, "users", cleanName), { name: cleanName, joinedAt: Date.now() }, { merge: true });
-    toast.success(`Welcome, ${cleanName}! 👋`);
+    toast.success(t("app.welcomeToast", { name: cleanName }));
   };
 
   // ── Real-time station feed ───────────────────────────────────────────────
@@ -52,30 +59,41 @@ const App = () => {
     return () => unsub();
   }, []);
 
+  // ── Real-time broadcast banner feed ─────────────────────────────────────
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, "config", "broadcast"), (snap) => {
+      setBroadcast(snap.exists() ? (snap.data()?.message || "") : "");
+    });
+    return () => unsub();
+  }, []);
+
+  // ── Fetch rolling avg session duration for wait predictions ─────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
+        const q = query(
+          collection(db, "sessions"),
+          where("startedAt", ">=", since),
+          orderBy("startedAt", "desc"),
+          limit(500)
+        );
+        const snap = await getDocs(q);
+        let total = 0, count = 0;
+        snap.docs.forEach((d) => {
+          const m = d.data().durationMinutes;
+          if (m && m > 0) { total += m; count++; }
+        });
+        if (count > 0) setAvgSessionMin(Math.round(total / count));
+      } catch (e) { /* keep default */ }
+    })();
+  }, []);
+
   // ── Init push notifications ──────────────────────────────────────────────
   useEffect(() => {
     if (!user?.name) return;
     initPush().catch(console.error);
   }, [user?.name]);
-
-  // ── Admin reset ──────────────────────────────────────────────────────────
-  const resetAllStations = async () => {
-    const password = prompt("Enter admin password:");
-    if (password !== import.meta.env.VITE_ADMIN_PASSWORD) {
-      toast.error("Incorrect password.");
-      return;
-    }
-    const snapshot = await getDocs(collection(db, "stations"));
-    await Promise.all(
-      snapshot.docs.map((docSnap) =>
-        updateDoc(doc(db, "stations", docSnap.id), {
-          status: "Free", user: "", timestamp: null, duration: null,
-          booking: null, waitingList: [], comingSoonNotified: false,
-        })
-      )
-    );
-    toast.success("All stations reset to Free.");
-  };
 
   // ── Derived stats for header ─────────────────────────────────────────────
   const freeCount     = stations.filter((s) => s.status === "Free").length;
@@ -96,12 +114,12 @@ const App = () => {
       {showForm && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50">
           <div className="p-8 rounded-3xl shadow-2xl bg-slate-900/90 border border-white/10 w-96">
-            <h2 className="text-2xl font-bold mb-2 text-white text-center">Welcome to EV Charging</h2>
-            <p className="text-slate-400 text-sm text-center mb-6">Enter your name to get started</p>
+            <h2 className="text-2xl font-bold mb-2 text-white text-center">{t("app.welcome")}</h2>
+            <p className="text-slate-400 text-sm text-center mb-6">{t("app.enterName")}</p>
             <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
               <input
                 type="text"
-                placeholder="Your name"
+                placeholder={t("app.yourName")}
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="bg-slate-800 border border-slate-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder-slate-500"
@@ -112,7 +130,7 @@ const App = () => {
                 type="submit"
                 className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition-all hover:scale-[1.02] active:scale-95"
               >
-                Start Charging
+                {t("app.startCharging")}
               </button>
             </form>
           </div>
@@ -134,11 +152,11 @@ const App = () => {
           <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
             <span className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded-full border border-emerald-500/20">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
-              {freeCount} Free
+              {t("header.free", { n: freeCount })}
             </span>
             <span className="flex items-center gap-1 bg-red-500/10 text-red-400 px-2 py-1 rounded-full border border-red-500/20">
               <span className="w-1.5 h-1.5 bg-red-400 rounded-full animate-pulse" />
-              {occupiedCount} In Use
+              {t("header.inUse", { n: occupiedCount })}
             </span>
           </div>
 
@@ -151,7 +169,7 @@ const App = () => {
               title="Parking Map"
             >
               <span>🗺️</span>
-              <span className="hidden sm:inline">Map</span>
+              <span className="hidden sm:inline">{t("header.map")}</span>
             </button>
 
             {/* Stats */}
@@ -161,7 +179,7 @@ const App = () => {
               title="My Stats"
             >
               <span>📊</span>
-              <span className="hidden sm:inline">Stats</span>
+              <span className="hidden sm:inline">{t("header.stats")}</span>
             </button>
 
             {/* Notification bell */}
@@ -189,28 +207,45 @@ const App = () => {
 
             <div className="w-px h-4 bg-white/10 mx-1" />
 
-            {/* Admin reset */}
+            {/* Language toggle */}
             <button
-              onClick={resetAllStations}
-              className="text-xs text-red-400 hover:text-red-300 font-medium px-2 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+              onClick={() => setLang(lang === "en" ? "he" : "en")}
+              className="text-xs font-bold text-slate-300 hover:text-white px-2 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
+              title={lang === "en" ? "Switch to Hebrew" : "Switch to English"}
             >
-              Reset
+              {lang === "en" ? "עב" : "EN"}
+            </button>
+
+            {/* Admin */}
+            <button
+              onClick={() => setShowAdmin(true)}
+              className="text-xs text-red-400 hover:text-red-300 font-medium px-2 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+              title="Admin panel"
+            >
+              {t("header.admin")}
             </button>
           </div>
         </div>
       </header>
+
+      {/* ── Broadcast banner ─────────────────────────────────────────────── */}
+      {broadcast && (
+        <div className="relative z-30 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-medium px-4 py-2 text-center shadow-md">
+          <span className="mr-1">📢</span>{broadcast}
+        </div>
+      )}
 
       {/* ── Station Grid ─────────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 relative z-10">
         {stations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 text-slate-500">
             <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-sm font-medium">Loading stations…</p>
+            <p className="text-sm font-medium">{t("header.loading")}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {stations.map((station) => (
-              <StationCard key={station.id} station={station} user={user} />
+              <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
             ))}
           </div>
         )}
@@ -240,6 +275,8 @@ const App = () => {
         onClose={() => setShowProfile(false)}
         user={user}
       />
+      <AdminPanel isOpen={showAdmin} onClose={() => setShowAdmin(false)} />
+      <InstallPrompt />
       <PushDebug user={user} />
     </div>
   );

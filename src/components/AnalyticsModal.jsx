@@ -15,6 +15,8 @@ const weekdayIndex = (ts) => {
 export const AnalyticsModal = ({ isOpen, onClose, user }) => {
   const [sessions,    setSessions]    = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [heatmap,     setHeatmap]     = useState(null); // 7×24 array
+  const [globalAvg,   setGlobalAvg]   = useState(0);
   const [loading,     setLoading]     = useState(true);
 
   useEffect(() => {
@@ -54,6 +56,29 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
           .slice(0, 5)
           .map(([name, total]) => ({ name, total }));
         setLeaderboard(sorted);
+
+        // Heatmap (last 60 days) — 7 days × 24 hours grid
+        const hmSince = Date.now() - 60 * 24 * 60 * 60 * 1000;
+        const hmQ = query(
+          collection(db, 'sessions'),
+          where('startedAt', '>=', hmSince),
+          orderBy('startedAt', 'desc'),
+          limit(1000)
+        );
+        const hmSnap = await getDocs(hmQ);
+        const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
+        let totalMin = 0; let totalCount = 0;
+        hmSnap.docs.forEach((d) => {
+          const data = d.data();
+          if (!data.startedAt) return;
+          const date = new Date(data.startedAt);
+          const dow  = (date.getDay() + 6) % 7; // Mon=0
+          const hr   = date.getHours();
+          grid[dow][hr]++;
+          if (data.durationMinutes) { totalMin += data.durationMinutes; totalCount++; }
+        });
+        setHeatmap(grid);
+        setGlobalAvg(totalCount > 0 ? Math.round(totalMin / totalCount) : 0);
       } catch (e) {
         console.error('Analytics fetch error:', e);
       } finally {
@@ -147,6 +172,63 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                     ))}
                   </div>
                 </div>
+
+                {/* Global heatmap (last 60 days) */}
+                {heatmap && (() => {
+                  const flat = heatmap.flat();
+                  const max  = Math.max(...flat, 1);
+                  // Find peak hour for headline
+                  let peakDow = 0, peakHr = 0, peakVal = 0;
+                  for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) {
+                    if (heatmap[d][h] > peakVal) { peakVal = heatmap[d][h]; peakDow = d; peakHr = h; }
+                  }
+                  return (
+                    <div className="bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100">
+                      <div className="flex justify-between items-baseline mb-3">
+                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">🔥 Office Usage Heatmap</h3>
+                        <span className="text-[10px] text-slate-400">Last 60 days · Avg {globalAvg}m/session</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="text-[9px] border-separate" style={{ borderSpacing: 1 }}>
+                          <thead>
+                            <tr>
+                              <th></th>
+                              {Array.from({ length: 24 }, (_, h) => (
+                                <th key={h} className={`text-slate-400 font-mono w-4 ${h % 3 === 0 ? '' : 'opacity-0'}`}>{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {heatmap.map((row, d) => (
+                              <tr key={d}>
+                                <td className="text-slate-500 font-mono pr-1 text-right">{DAY_LABELS[d]}</td>
+                                {row.map((v, h) => {
+                                  const intensity = v / max;
+                                  const bg = v === 0
+                                    ? 'rgb(241 245 249)'
+                                    : `rgba(37, 99, 235, ${Math.max(0.15, intensity)})`;
+                                  return (
+                                    <td
+                                      key={h}
+                                      title={`${DAY_LABELS[d]} ${h}:00 — ${v} session${v === 1 ? '' : 's'}`}
+                                      style={{ backgroundColor: bg, width: 14, height: 14 }}
+                                      className="rounded-sm"
+                                    />
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {peakVal > 0 && (
+                        <p className="text-[10px] text-slate-500 mt-2">
+                          Busiest: <span className="font-bold text-slate-700">{DAY_LABELS[peakDow]} {peakHr}:00–{peakHr + 1}:00</span> ({peakVal} sessions)
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Leaderboard */}
                 {leaderboard.length > 0 && (
