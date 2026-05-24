@@ -3,10 +3,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, deleteField } from "firebase/firestore";
 import { db } from "../firebase";
 import { toast } from "sonner";
+import { useI18n } from "../i18n";
 
-const TABS = ["Stations", "Broadcast", "Add Station"];
+const TAB_IDS = ["Stations", "Broadcast", "Add Station"];
 
 export const AdminPanel = ({ isOpen, onClose }) => {
+  const { t } = useI18n();
+  const TAB_LABELS = {
+    "Stations":    t("admin.tab.stations"),
+    "Broadcast":   t("admin.tab.broadcast"),
+    "Add Station": t("admin.tab.add"),
+  };
   const [authed, setAuthed] = useState(false);
   const [pwd, setPwd]       = useState("");
   const [tab, setTab]       = useState("Stations");
@@ -40,14 +47,14 @@ export const AdminPanel = ({ isOpen, onClose }) => {
             animate={{ opacity: 1, scale: 1 }}
             className="w-full max-w-sm bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-2xl"
           >
-            <h2 className="text-xl font-bold text-white mb-2">🔐 Admin Access</h2>
-            <p className="text-xs text-slate-400 mb-4">Enter admin password</p>
+            <h2 className="text-xl font-bold text-white mb-2">{t("admin.access")}</h2>
+            <p className="text-xs text-slate-400 mb-4">{t("admin.enterPwd")}</p>
             <form onSubmit={(e) => {
               e.preventDefault();
               if (pwd === import.meta.env.VITE_ADMIN_PASSWORD) {
                 setAuthed(true);
               } else {
-                toast.error("Wrong password");
+                toast.error(t("admin.wrongPwd"));
                 setPwd("");
               }
             }}>
@@ -57,11 +64,11 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                 onChange={(e) => setPwd(e.target.value)}
                 autoFocus
                 className="w-full bg-slate-800 border border-slate-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-red-500 outline-none"
-                placeholder="Password"
+                placeholder={t("admin.password")}
               />
               <div className="flex gap-2 mt-4">
-                <button type="button" onClick={onClose} className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium">Cancel</button>
-                <button type="submit" className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold">Unlock</button>
+                <button type="button" onClick={onClose} className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-medium">{t("admin.cancel")}</button>
+                <button type="submit" className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold">{t("admin.unlock")}</button>
               </div>
             </form>
           </motion.div>
@@ -77,13 +84,13 @@ export const AdminPanel = ({ isOpen, onClose }) => {
       status: "Free", user: "", timestamp: null, duration: null,
       booking: null, waitingList: [], comingSoonNotified: false, escalationLevel: 0,
     });
-    toast.success("Station reset");
+    toast.success(t("admin.stationReset"));
     await refresh();
     setBusy(false);
   };
 
   const resetAll = async () => {
-    if (!window.confirm("Reset ALL stations to Free?")) return;
+    if (!window.confirm(t("admin.resetAllConfirm"))) return;
     setBusy(true);
     await Promise.all(stations.map((s) =>
       updateDoc(doc(db, "stations", s.id), {
@@ -91,7 +98,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
         booking: null, waitingList: [], comingSoonNotified: false, escalationLevel: 0,
       })
     ));
-    toast.success(`Reset ${stations.length} stations`);
+    toast.success(t("admin.resetCount", { n: stations.length }));
     await refresh();
     setBusy(false);
   };
@@ -102,26 +109,26 @@ export const AdminPanel = ({ isOpen, onClose }) => {
       status: isMaint ? "Free" : "Maintenance",
       user: "", timestamp: null, duration: null,
     });
-    toast.success(isMaint ? `${s.name} back online` : `${s.name} marked maintenance`);
+    toast.success(isMaint ? t("admin.maintOff", { name: s.name }) : t("admin.maintOn", { name: s.name }));
     await refresh();
   };
 
   const removeStation = async (s) => {
-    if (!window.confirm(`Delete ${s.name}? This cannot be undone.`)) return;
+    if (!window.confirm(t("admin.deleteConfirm", { name: s.name }))) return;
     await deleteDoc(doc(db, "stations", s.id));
-    toast.success(`Deleted ${s.name}`);
+    toast.success(t("admin.deleted", { name: s.name }));
     await refresh();
   };
 
   const addStation = async () => {
     const id   = (newStation.id || "").trim();
     const name = (newStation.name || "").trim();
-    if (!id || !name) { toast.error("ID and name required"); return; }
+    if (!id || !name) { toast.error(t("admin.idNameRequired")); return; }
     setBusy(true);
     await setDoc(doc(db, "stations", id), {
       name, status: "Free", user: "", waitingList: [], bookings: [], createdAt: Date.now(),
     });
-    toast.success(`Added ${name}`);
+    toast.success(t("admin.added", { name }));
     setNewStation({ name: "", id: "" });
     setTab("Stations");
     await refresh();
@@ -132,10 +139,10 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     const trimmed = broadcastText.trim();
     if (!trimmed) {
       await setDoc(doc(db, "config", "broadcast"), { message: "", updatedAt: Date.now() });
-      toast.success("Broadcast cleared");
+      toast.success(t("admin.bcastCleared"));
     } else {
       await setDoc(doc(db, "config", "broadcast"), { message: trimmed, updatedAt: Date.now() });
-      toast.success("Broadcast posted to everyone");
+      toast.success(t("admin.bcastPosted"));
     }
   };
 
@@ -151,8 +158,8 @@ export const AdminPanel = ({ isOpen, onClose }) => {
           {/* Header */}
           <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-red-50 to-orange-50">
             <div>
-              <h2 className="text-lg font-bold text-slate-800">⚙️ Admin Panel</h2>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{stations.length} stations</p>
+              <h2 className="text-lg font-bold text-slate-800">{t("admin.title")}</h2>
+              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{t("admin.stationsCount", { n: stations.length })}</p>
             </div>
             <button onClick={onClose} className="p-2 hover:bg-white rounded-full transition">
               <svg className="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -163,15 +170,15 @@ export const AdminPanel = ({ isOpen, onClose }) => {
 
           {/* Tabs */}
           <div className="flex border-b border-slate-100 bg-slate-50">
-            {TABS.map((t) => (
+            {TAB_IDS.map((tId) => (
               <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${tab === t
+                key={tId}
+                onClick={() => setTab(tId)}
+                className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${tab === tId
                   ? "text-red-600 border-b-2 border-red-600 bg-white"
                   : "text-slate-500 hover:text-slate-700"}`}
               >
-                {t}
+                {TAB_LABELS[tId]}
               </button>
             ))}
           </div>
@@ -183,7 +190,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                 <div className="flex justify-end mb-3">
                   <button onClick={resetAll} disabled={busy}
                     className="text-xs font-bold text-white bg-red-600 hover:bg-red-500 disabled:opacity-50 px-3 py-1.5 rounded-lg">
-                    Reset all
+                    {t("admin.resetAll")}
                   </button>
                 </div>
                 <div className="space-y-2">
@@ -196,14 +203,14 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                             {s.status || "—"}
                           </span>
                           {s.user ? ` · ${s.user}` : ""}
-                          {Array.isArray(s.waitingList) && s.waitingList.length > 0 ? ` · ${s.waitingList.length} waiting` : ""}
+                          {Array.isArray(s.waitingList) && s.waitingList.length > 0 ? ` · ${t("admin.waiting", { n: s.waitingList.length })}` : ""}
                         </div>
                       </div>
-                      <button onClick={() => resetStation(s.id)} className="text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded">Reset</button>
+                      <button onClick={() => resetStation(s.id)} className="text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded">{t("admin.reset")}</button>
                       <button onClick={() => toggleMaintenance(s)} className={`text-[11px] font-bold px-2 py-1 rounded ${s.status === "Maintenance" ? "text-emerald-700 bg-emerald-50 hover:bg-emerald-100" : "text-amber-700 bg-amber-50 hover:bg-amber-100"}`}>
-                        {s.status === "Maintenance" ? "Online" : "Maint."}
+                        {s.status === "Maintenance" ? t("admin.online") : t("admin.maint")}
                       </button>
-                      <button onClick={() => removeStation(s)} className="text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 px-2 py-1 rounded">Delete</button>
+                      <button onClick={() => removeStation(s)} className="text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 px-2 py-1 rounded">{t("admin.delete")}</button>
                     </div>
                   ))}
                 </div>
@@ -212,17 +219,17 @@ export const AdminPanel = ({ isOpen, onClose }) => {
 
             {tab === "Broadcast" && (
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">Banner message</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">{t("admin.bannerLabel")}</label>
                 <textarea
                   value={broadcastText}
                   onChange={(e) => setBroadcastText(e.target.value)}
                   rows={4}
-                  placeholder="e.g. Station 3 cable damaged — please use 2 or 4 today"
+                  placeholder={t("admin.bannerPh")}
                   className="w-full p-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 outline-none text-sm"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">Shows as a banner at the top of the app for all users. Clear to remove.</p>
+                <p className="text-[10px] text-slate-400 mt-1">{t("admin.bannerHint")}</p>
                 <button onClick={saveBroadcast} className="mt-3 w-full py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold">
-                  {broadcastText.trim() ? "Publish broadcast" : "Clear broadcast"}
+                  {broadcastText.trim() ? t("admin.publish") : t("admin.clearBcast")}
                 </button>
               </div>
             )}
@@ -230,26 +237,26 @@ export const AdminPanel = ({ isOpen, onClose }) => {
             {tab === "Add Station" && (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">Station ID (Firestore doc)</label>
+                  <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">{t("admin.stationId")}</label>
                   <input
                     value={newStation.id}
                     onChange={(e) => setNewStation((p) => ({ ...p, id: e.target.value }))}
-                    placeholder="e.g. Station28"
+                    placeholder={t("admin.stationIdPh")}
                     className="w-full p-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-red-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">Display name</label>
+                  <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">{t("admin.displayName")}</label>
                   <input
                     value={newStation.name}
                     onChange={(e) => setNewStation((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="e.g. Station28"
+                    placeholder={t("admin.displayNamePh")}
                     className="w-full p-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-red-500 outline-none"
                   />
                 </div>
                 <button onClick={addStation} disabled={busy}
                   className="w-full py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg font-bold">
-                  Add station
+                  {t("admin.addBtn")}
                 </button>
               </div>
             )}

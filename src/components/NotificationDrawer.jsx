@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
+import { he as heLocale } from 'date-fns/locale';
+import { useI18n } from '../i18n';
 
 const TYPE_ICON = {
   'station-occupied':  '🔌',
@@ -13,7 +15,7 @@ const TYPE_ICON = {
   'booking-expired':   '⌛',
 };
 
-const NotificationItem = ({ notification, onRead }) => {
+const NotificationItem = ({ notification, onRead, dateLocale }) => {
   const icon    = TYPE_ICON[notification.type] || '📡';
   const isUnread = !notification.readAt;
 
@@ -31,7 +33,7 @@ const NotificationItem = ({ notification, onRead }) => {
         </div>
         <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">{notification.body}</div>
         <div className="text-[10px] text-slate-400 mt-1">
-          {formatDistanceToNow(notification.createdAt, { addSuffix: true })}
+          {formatDistanceToNow(notification.createdAt, { addSuffix: true, locale: dateLocale })}
         </div>
       </div>
       {isUnread && <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0 mt-2" />}
@@ -40,6 +42,8 @@ const NotificationItem = ({ notification, onRead }) => {
 };
 
 export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount, onMarkAllRead, onMarkRead }) => {
+  const { t, lang } = useI18n();
+  const dateLocale = lang === 'he' ? heLocale : undefined;
   return (
     <AnimatePresence>
       {isOpen && (
@@ -64,7 +68,7 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-slate-800">Notifications</h3>
+                <h3 className="font-bold text-slate-800">{t('notif.title')}</h3>
                 {unreadCount > 0 && (
                   <span className="text-xs font-bold bg-blue-500 text-white px-1.5 py-0.5 rounded-full">
                     {unreadCount}
@@ -76,7 +80,7 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
                   onClick={onMarkAllRead}
                   className="text-xs text-blue-600 font-medium hover:text-blue-700 transition-colors"
                 >
-                  Mark all read
+                  {t('notif.markAllRead')}
                 </button>
               )}
             </div>
@@ -86,11 +90,11 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
               {notifications.length === 0 ? (
                 <div className="text-center py-10 text-slate-400">
                   <div className="text-3xl mb-2">🔕</div>
-                  <p className="text-sm font-medium">No notifications yet</p>
+                  <p className="text-sm font-medium">{t('notif.empty')}</p>
                 </div>
               ) : (
                 notifications.map((n) => (
-                  <NotificationItem key={n.id} notification={n} onRead={onMarkRead} />
+                  <NotificationItem key={n.id} notification={n} onRead={onMarkRead} dateLocale={dateLocale} />
                 ))
               )}
             </div>

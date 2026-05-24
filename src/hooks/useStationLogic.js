@@ -419,7 +419,7 @@ export const useStationLogic = (station, user) => {
   };
 
   const handleCancelBooking = async () => {
-    if (!window.confirm("Cancel your booking?")) return;
+    if (!window.confirm("Cancel your booking?")) return; // legacy single-booking flow; UI confirm only
     await updateDoc(doc(db, "stations", station.id), { booking: null, status: "Free" });
     setBooking(null);
     setStatus("Free");

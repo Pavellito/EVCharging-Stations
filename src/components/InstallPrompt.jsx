@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useI18n } from "../i18n";
 
 const STORAGE_KEY = "installPromptDismissedAt";
 const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -14,6 +15,7 @@ const isIos = () => {
 };
 
 export const InstallPrompt = () => {
+  const { t } = useI18n();
   const [deferred, setDeferred] = useState(null); // BeforeInstallPromptEvent
   const [open, setOpen]         = useState(false);
   const [showIosTip, setShowIosTip] = useState(false);
@@ -71,33 +73,33 @@ export const InstallPrompt = () => {
           {showIosTip ? (
             <>
               <div className="flex justify-between items-start mb-2">
-                <h3 className="font-bold">Install on iPhone</h3>
+                <h3 className="font-bold">{t("install.iosTitle")}</h3>
                 <button onClick={dismiss} className="text-slate-400 hover:text-white text-xs">✕</button>
               </div>
               <ol className="text-xs text-slate-300 space-y-2 mb-3 list-decimal pl-4">
-                <li>Tap the <span className="font-bold">Share</span> button at the bottom of Safari.</li>
-                <li>Scroll down and tap <span className="font-bold">Add to Home Screen</span>.</li>
-                <li>Tap <span className="font-bold">Add</span> in the top-right.</li>
+                <li>{t("install.iosStep1")}</li>
+                <li>{t("install.iosStep2")}</li>
+                <li>{t("install.iosStep3")}</li>
               </ol>
               <button onClick={dismiss} className="w-full py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm font-bold">
-                Got it
+                {t("install.gotIt")}
               </button>
             </>
           ) : (
             <>
               <div className="flex justify-between items-start mb-1">
-                <h3 className="font-bold">Install EV Charging</h3>
+                <h3 className="font-bold">{t("install.title")}</h3>
                 <button onClick={dismiss} className="text-slate-400 hover:text-white text-xs">✕</button>
               </div>
               <p className="text-xs text-slate-300 mb-3">
-                Add it to your home screen for faster access and reliable push notifications.
+                {t("install.body")}
               </p>
               <div className="flex gap-2">
                 <button onClick={dismiss} className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium text-slate-300">
-                  Not now
+                  {t("install.notNow")}
                 </button>
                 <button onClick={install} className="flex-1 py-2 bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 rounded-lg text-sm font-bold">
-                  {isIos() ? "How?" : "Install"}
+                  {isIos() ? t("install.how") : t("install.install")}
                 </button>
               </div>
             </>

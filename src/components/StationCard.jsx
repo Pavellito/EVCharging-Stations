@@ -317,7 +317,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               const etaActive = etaLeftMs > 0;
               return (
                 <div className="mt-2 flex items-center gap-1">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide mr-1">ETA:</span>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide mr-1">{t("eta.label")}</span>
                   {[2, 5, 10].map((m) => (
                     <button
                       key={m}
@@ -336,7 +336,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                       onClick={handleClearEta}
                       className="text-[10px] font-bold text-slate-500 hover:text-red-500 px-1.5 py-0.5"
                     >
-                      Clear
+                      {t("eta.clear")}
                     </button>
                   )}
                 </div>
@@ -386,19 +386,19 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   onClick={() => handleExtendSession(15)}
                   className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
-                  +15 min
+                  {t("card.extend15")}
                 </button>
                 <button
                   onClick={() => handleExtendSession(30)}
                   className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
-                  +30 min
+                  {t("card.extend30")}
                 </button>
                 <button
                   onClick={() => handleExtendSession(60)}
                   className="flex-1 py-2 px-2 bg-white border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
-                  +1 h
+                  {t("card.extend60")}
                 </button>
               </div>
             )}
@@ -410,7 +410,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 className="col-span-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
                 title="Suppress the next reminder for 5 minutes"
               >
-                🤫 Snooze 5 min
+                {t("card.snooze")}
               </button>
             )}
 
@@ -427,7 +427,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {showStartPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-1">How long are you charging?</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">{t("dur.title")}</h3>
               <p className="text-xs text-slate-500 mb-4">{station.name}</p>
 
               <div className="grid grid-cols-3 gap-2 mb-3">
@@ -445,13 +445,13 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 ))}
               </div>
 
-              <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">Or custom (hours)</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1 uppercase tracking-wide">{t("dur.custom")}</label>
               <input
                 type="number"
                 step="0.25"
                 min="0.25"
                 max="8"
-                placeholder="e.g. 1.25"
+                placeholder={t("dur.customPh")}
                 value={customHours}
                 onChange={(e) => setCustomHours(e.target.value)}
                 className="w-full p-2 border border-gray-200 rounded-lg mb-5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
@@ -462,7 +462,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   onClick={() => setShowStartPicker(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
                 >
-                  Cancel
+                  {t("dur.cancel")}
                 </button>
                 <button
                   onClick={() => {
@@ -473,7 +473,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   }}
                   className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg font-bold shadow-lg shadow-emerald-500/30 transition-all"
                 >
-                  Start ⚡
+                  {t("dur.start")}
                 </button>
               </div>
             </div>
@@ -483,13 +483,13 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {showBooking && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-1">Schedule a Time Slot</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">{t("book.title")}</h3>
               <p className="text-xs text-slate-500 mb-4">{station.name}</p>
 
               {/* Existing upcoming bookings */}
               {upcomingBookings.length > 0 && (
                 <div className="mb-4 max-h-32 overflow-y-auto bg-slate-50 rounded-xl p-2 border border-slate-100">
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 px-1">Upcoming</div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 px-1">{t("book.upcoming")}</div>
                   {upcomingBookings.map((b) => {
                     const isMine = b.user === user?.name;
                     return (
@@ -503,7 +503,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                             onClick={() => handleCancelScheduledBooking(b.id)}
                             className="text-[10px] text-red-500 hover:bg-red-50 px-1.5 py-0.5 rounded font-bold"
                           >
-                            Cancel
+                            {t("book.cancel")}
                           </button>
                         )}
                       </div>
@@ -512,7 +512,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 </div>
               )}
 
-              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">Start time</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">{t("book.startTime")}</label>
               <DatePicker
                 selected={selectedDate}
                 onChange={(d) => setSelectedDate(d)}
@@ -524,7 +524,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 className="w-full p-3 border border-gray-200 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none"
               />
 
-              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">Duration</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">{t("book.duration")}</label>
               <div className="grid grid-cols-5 gap-2 mb-6">
                 {[30, 60, 90, 120, 180].map((m) => (
                   <button
@@ -545,7 +545,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   onClick={() => setShowBooking(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
                 >
-                  Close
+                  {t("book.close")}
                 </button>
                 <button
                   onClick={async () => {
@@ -554,7 +554,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   }}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-lg shadow-blue-500/30 transition-all"
                 >
-                  Schedule
+                  {t("book.schedule")}
                 </button>
               </div>
             </div>

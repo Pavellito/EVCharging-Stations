@@ -3,8 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 import { GlassCard } from './ui/GlassCard';
+import { useI18n } from '../i18n';
 
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_LABELS_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_LABELS_HE = ['ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳', 'א׳'];
 
 /** Returns ISO weekday index 0=Mon … 6=Sun */
 const weekdayIndex = (ts) => {
@@ -13,6 +15,8 @@ const weekdayIndex = (ts) => {
 };
 
 export const AnalyticsModal = ({ isOpen, onClose, user }) => {
+  const { t, lang } = useI18n();
+  const DAY_LABELS = lang === 'he' ? DAY_LABELS_HE : DAY_LABELS_EN;
   const [sessions,    setSessions]    = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [heatmap,     setHeatmap]     = useState(null); // 7×24 array
@@ -122,8 +126,8 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
             {/* Header */}
             <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
               <div>
-                <h2 className="text-2xl font-bold text-slate-800">My Charging Stats</h2>
-                <p className="text-slate-500 text-sm">Last 90 days · {user?.name || 'Guest'}</p>
+                <h2 className="text-2xl font-bold text-slate-800">{t('analytics.title')}</h2>
+                <p className="text-slate-500 text-sm">{t('analytics.sub', { name: user?.name || 'Guest' })}</p>
               </div>
               <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
                 <svg className="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -141,9 +145,9 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                 {/* Stats grid */}
                 <div className="grid grid-cols-3 gap-3 mb-6">
                   {[
-                    { label: 'Sessions',    value: totalSessions, icon: '⚡' },
-                    { label: 'Avg. Time',   value: `${avgMinutes}m`, icon: '⏱' },
-                    { label: 'Top Station', value: topStation.split(' ')[0], icon: '📍' },
+                    { label: t('analytics.sessions'),   value: totalSessions, icon: '⚡' },
+                    { label: t('analytics.avgTime'),    value: `${avgMinutes}m`, icon: '⏱' },
+                    { label: t('analytics.topStation'), value: topStation.split(' ')[0], icon: '📍' },
                   ].map((s) => (
                     <div key={s.label} className="bg-slate-50 rounded-2xl p-4 text-center border border-slate-100">
                       <div className="text-2xl mb-1">{s.icon}</div>
@@ -155,7 +159,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
 
                 {/* Weekly usage chart */}
                 <div className="bg-slate-900 rounded-2xl p-5 text-white mb-6">
-                  <h3 className="text-xs font-semibold text-slate-400 mb-4 uppercase tracking-wider">This Week</h3>
+                  <h3 className="text-xs font-semibold text-slate-400 mb-4 uppercase tracking-wider">{t('analytics.thisWeek')}</h3>
                   <div className="flex items-end justify-between h-24 gap-2">
                     {barData.map((h, i) => (
                       <div key={i} className="flex-1 flex flex-col items-center gap-1">
@@ -185,8 +189,8 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                   return (
                     <div className="bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100">
                       <div className="flex justify-between items-baseline mb-3">
-                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">🔥 Office Usage Heatmap</h3>
-                        <span className="text-[10px] text-slate-400">Last 60 days · Avg {globalAvg}m/session</span>
+                        <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t('analytics.heatmap')}</h3>
+                        <span className="text-[10px] text-slate-400">{t('analytics.last60', { n: globalAvg })}</span>
                       </div>
                       <div className="overflow-x-auto">
                         <table className="text-[9px] border-separate" style={{ borderSpacing: 1 }}>
@@ -210,7 +214,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                                   return (
                                     <td
                                       key={h}
-                                      title={`${DAY_LABELS[d]} ${h}:00 — ${v} session${v === 1 ? '' : 's'}`}
+                                      title={`${DAY_LABELS[d]} ${h}:00 — ${t('analytics.sessionsCount', { n: v })}`}
                                       style={{ backgroundColor: bg, width: 14, height: 14 }}
                                       className="rounded-sm"
                                     />
@@ -223,7 +227,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                       </div>
                       {peakVal > 0 && (
                         <p className="text-[10px] text-slate-500 mt-2">
-                          Busiest: <span className="font-bold text-slate-700">{DAY_LABELS[peakDow]} {peakHr}:00–{peakHr + 1}:00</span> ({peakVal} sessions)
+                          {t('analytics.busiest')} <span className="font-bold text-slate-700">{DAY_LABELS[peakDow]} {peakHr}:00–{peakHr + 1}:00</span> ({t('analytics.sessionsCount', { n: peakVal })})
                         </p>
                       )}
                     </div>
@@ -234,7 +238,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                 {leaderboard.length > 0 && (
                   <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                      🏆 Top Chargers This Month
+                      {t('analytics.leaderboard')}
                     </h3>
                     <div className="space-y-2">
                       {leaderboard.map((entry, i) => (
@@ -244,7 +248,7 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                           </span>
                           <div className="flex-1 min-w-0">
                             <div className={`text-sm font-bold truncate ${entry.name === user?.name ? 'text-blue-600' : 'text-slate-700'}`}>
-                              {entry.name} {entry.name === user?.name ? '(you)' : ''}
+                              {entry.name} {entry.name === user?.name ? t('analytics.you') : ''}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -266,8 +270,8 @@ export const AnalyticsModal = ({ isOpen, onClose, user }) => {
                 {totalSessions === 0 && (
                   <div className="text-center py-8 text-slate-400">
                     <div className="text-4xl mb-3">🔌</div>
-                    <p className="font-medium">No sessions recorded yet.</p>
-                    <p className="text-sm mt-1">Start charging to see your stats here.</p>
+                    <p className="font-medium">{t('analytics.empty')}</p>
+                    <p className="text-sm mt-1">{t('analytics.emptyHint')}</p>
                   </div>
                 )}
               </>

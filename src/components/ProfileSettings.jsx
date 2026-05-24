@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { useI18n } from '../i18n';
 
 // ── Official brand logos from Wikimedia Commons ────────────────────────────
 export const CAR_BRANDS = [
@@ -125,6 +126,7 @@ const CAR_COLORS = [
 ];
 
 export const ProfileSettings = ({ isOpen, onClose, user }) => {
+  const { t } = useI18n();
   const [displayName, setDisplayName] = useState(user?.name || '');
   const [email,       setEmail]       = useState('');
   const [carBrand,    setCarBrand]    = useState('');
@@ -203,7 +205,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
 
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-            <h2 className="text-lg font-bold text-slate-800">Profile Settings</h2>
+            <h2 className="text-lg font-bold text-slate-800">{t('profile.title')}</h2>
             <button onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 transition-colors">
               <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -217,21 +219,21 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
             {/* Display Name */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Display Name
+                {t('profile.displayName')}
               </label>
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:outline-none transition-all"
-                placeholder="Your name"
+                placeholder={t('app.yourName')}
               />
             </div>
 
             {/* Teams Email */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Work Email <span className="normal-case font-normal text-slate-400">(for Teams notifications)</span>
+                {t('profile.workEmail')} <span className="normal-case font-normal text-slate-400">{t('profile.emailHint')}</span>
               </label>
               <input
                 type="email"
@@ -245,7 +247,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
             {/* Car Brand */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                Car Brand
+                {t('profile.carBrand')}
               </label>
               <div className="grid grid-cols-3 gap-2.5">
                 {CAR_BRANDS.map((brand) => {
@@ -299,21 +301,21 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
             {/* Model */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Model <span className="normal-case font-normal text-slate-400">(optional)</span>
+                {t('profile.model')} <span className="normal-case font-normal text-slate-400">{t('profile.modelHint')}</span>
               </label>
               <input
                 type="text"
                 value={carModel}
                 onChange={(e) => setCarModel(e.target.value)}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:outline-none transition-all"
-                placeholder="e.g. Model 3, EV6, iX"
+                placeholder={t('profile.modelPh')}
               />
             </div>
 
             {/* Car Color */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                Car Color
+                {t('profile.carColor')}
               </label>
               <div className="flex flex-wrap gap-2.5">
                 {CAR_COLORS.map((color) => {
@@ -351,7 +353,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
             {/* Avatar */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                Avatar
+                {t('profile.avatar')}
               </label>
               <div className="flex items-center gap-4 mb-3">
                 <div
@@ -360,7 +362,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                 >
                   {avatarEmoji || (displayName ? displayName.charAt(0).toUpperCase() : '?')}
                 </div>
-                <p className="text-xs text-slate-500">Pick an emoji and color, or leave blank to use your initial.</p>
+                <p className="text-xs text-slate-500">{t('profile.avatarHint')}</p>
               </div>
               <div className="grid grid-cols-8 gap-1.5 mb-3">
                 {['', '⚡', '🚗', '🏎️', '🔋', '🌱', '🦊', '🐢', '🐱', '🐶', '🐼', '🦁', '🚀', '🎯', '🌟', '🔥'].map((e) => (
@@ -394,7 +396,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Quiet Hours
+                  {t('profile.quietHours')}
                 </label>
                 <button
                   type="button"
@@ -405,10 +407,10 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                   <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${quietEnabled ? 'left-5' : 'left-0.5'}`} />
                 </button>
               </div>
-              <p className="text-[11px] text-slate-500 mb-3">No push or Teams DMs during this window.</p>
+              <p className="text-[11px] text-slate-500 mb-3">{t('profile.quietHint')}</p>
               <div className="flex items-center gap-3">
                 <div className="flex-1">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">From</label>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{t('profile.from')}</label>
                   <input
                     type="time"
                     value={quietStart}
@@ -418,7 +420,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">To</label>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{t('profile.to')}</label>
                   <input
                     type="time"
                     value={quietEnd}
@@ -444,7 +446,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                   : 'bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 active:scale-95 shadow-lg shadow-blue-500/30'
               }`}
             >
-              {saved ? '✓ Saved!' : saving ? 'Saving…' : 'Save Profile'}
+              {saved ? `✓ ${t('profile.saved')}` : saving ? t('profile.saving') : t('profile.save')}
             </button>
           </div>
         </motion.div>
