@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, deleteField } from "firebase/firestore";
+import { collection, doc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import { toast } from "sonner";
 import { useI18n } from "../i18n";
+import { mergeUsers, groupDuplicates } from "../utils/userMerge";
 
-const TAB_IDS = ["Stations", "Broadcast", "Add Station"];
+const TAB_IDS = ["Stations", "Broadcast", "Add Station", "Users"];
 
 export const AdminPanel = ({ isOpen, onClose }) => {
   const { t } = useI18n();
@@ -13,6 +14,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     "Stations":    t("admin.tab.stations"),
     "Broadcast":   t("admin.tab.broadcast"),
     "Add Station": t("admin.tab.add"),
+    "Users":       t("admin.tab.users"),
   };
   const [authed, setAuthed] = useState(false);
   const [pwd, setPwd]       = useState("");
@@ -21,6 +23,11 @@ export const AdminPanel = ({ isOpen, onClose }) => {
   const [busy, setBusy]     = useState(false);
   const [broadcastText, setBroadcastText] = useState("");
   const [newStation, setNewStation] = useState({ name: "", id: "" });
+  // Users tab state
+  const [users, setUsers] = useState([]);
+  const [usersLoaded, setUsersLoaded] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [mergePick, setMergePick]   = useState({}); // { [sourceName]: targetName }
 
   const refresh = async () => {
     const snap = await getDocs(collection(db, "stations"));
@@ -34,6 +41,50 @@ export const AdminPanel = ({ isOpen, onClose }) => {
   };
 
   useEffect(() => { if (authed) refresh(); }, [authed]);
+
+  const refreshUsers = async () => {
+    try {
+      const [uSnap, sSnap, tSnap] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "sessions")),
+        getDocs(collection(db, "pushTokens")),
+      ]);
+      const sessionsByUser = {};
+      sSnap.docs.forEach((d) => {
+        const n = d.data().userName;
+        if (!n) return;
+        sessionsByUser[n] = (sessionsByUser[n] || 0) + 1;
+      });
+      const tokensByUser = {};
+      tSnap.docs.forEach((d) => {
+        const data = d.data();
+        const list = Array.isArray(data.tokens) ? data.tokens : data.token ? [data.token] : [];
+        tokensByUser[d.id] = list.length;
+      });
+      // Include any "ghost" users that only exist in sessions or tokens
+      const namesFromDocs = new Set(uSnap.docs.map((d) => d.id));
+      Object.keys(sessionsByUser).forEach((n) => namesFromDocs.add(n));
+      Object.keys(tokensByUser).forEach((n) => namesFromDocs.add(n));
+
+      const userMap = new Map();
+      uSnap.docs.forEach((d) => userMap.set(d.id, { name: d.id, ...d.data() }));
+
+      const list = Array.from(namesFromDocs).map((name) => ({
+        name,
+        ...(userMap.get(name) || {}),
+        sessions: sessionsByUser[name] || 0,
+        tokenCount: tokensByUser[name] || 0,
+        hasProfile: userMap.has(name),
+      })).sort((a, b) => b.sessions - a.sessions || (a.name || "").localeCompare(b.name || ""));
+
+      setUsers(list);
+      setUsersLoaded(true);
+    } catch (e) {
+      console.warn("refreshUsers failed:", e);
+    }
+  };
+
+  useEffect(() => { if (authed && tab === "Users" && !usersLoaded) refreshUsers(); }, [authed, tab, usersLoaded]);
 
   if (!isOpen) return null;
 
@@ -133,6 +184,24 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     setTab("Stations");
     await refresh();
     setBusy(false);
+  };
+
+  const doMerge = async (source, target) => {
+    if (!source || !target || source === target) return;
+    const msg = t("users.mergeConfirm", { src: source, tgt: target });
+    if (!window.confirm(msg)) return;
+    setBusy(true);
+    try {
+      const stats = await mergeUsers(source, target);
+      toast.success(t("users.merged", { src: source, tgt: target, n: stats.sessions }));
+      setMergePick((p) => { const c = { ...p }; delete c[source]; return c; });
+      setUsersLoaded(false);
+      await refreshUsers();
+    } catch (e) {
+      toast.error(t("users.mergeFailed", { err: e.message || String(e) }));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveBroadcast = async () => {
@@ -260,6 +329,93 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                 </button>
               </div>
             )}
+
+            {tab === "Users" && (() => {
+              const dupes = groupDuplicates(users);
+              const dupeNames = new Set(dupes.flat().map((u) => u.name));
+              const search = userSearch.trim().toLowerCase();
+              const filtered = users.filter((u) => !search || (u.name || "").toLowerCase().includes(search));
+              const candidates = users.map((u) => u.name);
+
+              const renderRow = (u, suggestTargets) => (
+                <div key={u.name} className="flex items-center gap-2 border border-slate-100 rounded-xl px-3 py-2 hover:bg-slate-50">
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
+                    style={{ background: u.avatarColor || "linear-gradient(to bottom right, rgb(71 85 105), rgb(30 41 59))" }}
+                  >
+                    {u.avatarEmoji || (u.name || "?").charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-slate-800 truncate text-sm">{u.name}</div>
+                    <div className="text-[10px] text-slate-500">
+                      {t("users.sessionsCount", { n: u.sessions })}
+                      <span className={`ml-2 ${u.tokenCount > 0 ? "text-emerald-600" : "text-slate-400"}`}>
+                        · {u.tokenCount > 0 ? t("users.hasToken") : t("users.noToken")}
+                      </span>
+                      {u.email ? <span className="ml-2 text-slate-400">· {u.email}</span> : null}
+                    </div>
+                  </div>
+                  <select
+                    value={mergePick[u.name] || ""}
+                    onChange={(e) => setMergePick((p) => ({ ...p, [u.name]: e.target.value }))}
+                    className="text-[11px] bg-white border border-slate-200 rounded px-1.5 py-1 max-w-[110px]"
+                  >
+                    <option value="">{t("users.mergeInto")}</option>
+                    {(suggestTargets && suggestTargets.length > 0 ? suggestTargets : candidates)
+                      .filter((n) => n !== u.name)
+                      .map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <button
+                    onClick={() => doMerge(u.name, mergePick[u.name])}
+                    disabled={busy || !mergePick[u.name]}
+                    className="text-[11px] font-bold text-white bg-red-600 hover:bg-red-500 disabled:opacity-40 px-2 py-1 rounded"
+                  >
+                    {t("users.merge")}
+                  </button>
+                </div>
+              );
+
+              return (
+                <div className="space-y-3">
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder={t("users.searchPh")}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-red-500 outline-none"
+                  />
+                  <p className="text-[10px] text-slate-400">
+                    {t("users.totalCount", { n: users.length })}
+                    {dupes.length > 0 ? ` · ${t("users.dupesFound", { n: dupes.length })}` : ""}
+                  </p>
+
+                  {dupes.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-bold text-red-600 uppercase tracking-wider mb-2">{t("users.dupesHeader")}</h4>
+                      <div className="space-y-3 mb-4">
+                        {dupes.map((g, i) => {
+                          const groupNames = g.map((u) => u.name);
+                          return (
+                            <div key={i} className="bg-red-50/50 border border-red-100 rounded-xl p-2 space-y-1">
+                              {g.map((u) => renderRow(u, groupNames))}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{t("users.allHeader")}</h4>
+                  {filtered.length === 0 ? (
+                    <p className="text-xs text-slate-400 italic">{t("users.noResults")}</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {filtered.filter((u) => !dupeNames.has(u.name)).map((u) => renderRow(u))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </motion.div>
       </div>

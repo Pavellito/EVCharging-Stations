@@ -168,6 +168,22 @@ const DICTS = {
     // Daily digest
     "profile.digest":       "Daily morning digest",
     "profile.digestHint":   "One push at 08:00 with how many stations are free.",
+    // Users tab
+    "admin.tab.users":      "Users",
+    "users.totalCount":     "{n} users",
+    "users.dupesFound":     "{n} possible duplicate group(s)",
+    "users.sessionsCount":  "{n} sessions",
+    "users.hasToken":       "push ✓",
+    "users.noToken":        "no push",
+    "users.merge":          "Merge",
+    "users.mergeInto":      "Merge into…",
+    "users.mergeConfirm":   "Merge \"{src}\" into \"{tgt}\"?\n\nThis will move sessions, push tokens and station references to {tgt}, then delete {src}.",
+    "users.merged":         "Merged {src} → {tgt} ({n} sessions)",
+    "users.mergeFailed":    "Merge failed: {err}",
+    "users.searchPh":       "Search by name…",
+    "users.noResults":      "No users match.",
+    "users.dupesHeader":    "🚨 Possible duplicates",
+    "users.allHeader":      "All users",
   },
   he: {
     "app.title":            "EV Charging",
@@ -336,6 +352,22 @@ const DICTS = {
     // Daily digest
     "profile.digest":       "סיכום בוקר יומי",
     "profile.digestHint":   "התראה אחת ב-08:00 עם מספר העמדות הפנויות.",
+    // Users tab
+    "admin.tab.users":      "משתמשים",
+    "users.totalCount":     "{n} משתמשים",
+    "users.dupesFound":     "{n} קבוצת כפילויות אפשרית",
+    "users.sessionsCount":  "{n} טעינות",
+    "users.hasToken":       "התראות ✓",
+    "users.noToken":        "אין התראות",
+    "users.merge":          "מזג",
+    "users.mergeInto":      "מזג לתוך…",
+    "users.mergeConfirm":   "למזג את \"{src}\" לתוך \"{tgt}\"?\n\nהפעולה תעביר טעינות, טוקנים והפניות עמדות אל {tgt} ותמחק את {src}.",
+    "users.merged":         "מוזג {src} → {tgt} ({n} טעינות)",
+    "users.mergeFailed":    "המיזוג נכשל: {err}",
+    "users.searchPh":       "חיפוש לפי שם…",
+    "users.noResults":      "אין משתמשים תואמים.",
+    "users.dupesHeader":    "🚨 כפילויות אפשריות",
+    "users.allHeader":      "כל המשתמשים",
   },
 };
 

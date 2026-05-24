@@ -53,12 +53,22 @@ const App = () => {
     e.preventDefault();
     const cleanName = (formData.name || "").trim();
     if (!cleanName) return;
-    const userData = { name: cleanName };
+
+    // Case-insensitive lookup to avoid creating duplicates of existing users
+    // (e.g. "SALAH", "Salah" and "salah" all resolve to the canonical doc).
+    let canonical = cleanName;
+    try {
+      const snap = await getDocs(collection(db, "users"));
+      const match = snap.docs.find((d) => (d.id || "").toLowerCase() === cleanName.toLowerCase());
+      if (match) canonical = match.id;
+    } catch { /* fall back to cleanName */ }
+
+    const userData = { name: canonical };
     setUser(userData);
     localStorage.setItem("userCredentials", JSON.stringify(userData));
     setShowForm(false);
-    await setDoc(doc(db, "users", cleanName), { name: cleanName, joinedAt: Date.now() }, { merge: true });
-    toast.success(t("app.welcomeToast", { name: cleanName }));
+    await setDoc(doc(db, "users", canonical), { name: canonical, joinedAt: Date.now() }, { merge: true });
+    toast.success(t("app.welcomeToast", { name: canonical }));
   };
 
   // ── Real-time station feed ───────────────────────────────────────────────
