@@ -21,10 +21,31 @@ export const sendPush = async ({ token, topic, title, body, clickUrl, data, user
  * sendPushToUser — looks up all FCM tokens for a user and sends to all of them.
  * Supports both legacy single-token and new multi-device tokens[] format.
  */
+// Returns true if current local time falls within the user's quiet hours window.
+const inQuietHours = (settings) => {
+  if (!settings || settings.enabled === false) return false;
+  const startStr = settings.start || "22:00";
+  const endStr   = settings.end   || "07:00";
+  const [sh, sm] = startStr.split(":").map(Number);
+  const [eh, em] = endStr.split(":").map(Number);
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const s   = sh * 60 + sm;
+  const e   = eh * 60 + em;
+  return s === e ? false : s < e ? cur >= s && cur < e : cur >= s || cur < e;
+};
+
 export const sendPushToUser = async ({ db, userName, title, body, clickUrl, data }) => {
   if (!userName) return;
   try {
     const { getDoc, doc } = await import("firebase/firestore");
+
+    // Respect quiet hours
+    try {
+      const userSnap = await getDoc(doc(db, "users", userName));
+      if (userSnap.exists() && inQuietHours(userSnap.data().quietHours)) return;
+    } catch {}
+
     const snap = await getDoc(doc(db, "pushTokens", userName));
     if (!snap.exists()) return;
 

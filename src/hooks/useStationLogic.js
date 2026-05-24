@@ -288,9 +288,11 @@ export const useStationLogic = (station, user) => {
     setTimestamp(newTimestamp);
     setExpectedDuration(duration);
 
-    // Fetch car info when starting charging
+    // Fetch car info + avatar when starting charging
     let userCar = "";
     let userCarBrand = "";
+    let userAvatarEmoji = "";
+    let userAvatarColor = "";
     if (newStatus === "Occupied" && userName) {
       try {
         const userDoc = await getDoc(doc(db, "users", userName));
@@ -298,6 +300,8 @@ export const useStationLogic = (station, user) => {
           const data = userDoc.data();
           userCarBrand = data.carBrand || "";
           userCar = [data.carModel].filter(Boolean).join(" ");
+          userAvatarEmoji = data.avatarEmoji || "";
+          userAvatarColor = data.avatarColor || "";
         }
       } catch (e) { /* ignore */ }
     }
@@ -308,6 +312,8 @@ export const useStationLogic = (station, user) => {
       user:                newStatus === "Occupied" ? userName : "",
       userCar:             newStatus === "Occupied" ? userCar : "",
       userCarBrand:        newStatus === "Occupied" ? userCarBrand : "",
+      userAvatarEmoji:     newStatus === "Occupied" ? userAvatarEmoji : "",
+      userAvatarColor:     newStatus === "Occupied" ? userAvatarColor : "",
       timestamp:           newTimestamp,
       duration,
       comingSoonNotified:  false,
@@ -423,7 +429,16 @@ export const useStationLogic = (station, user) => {
   const handleJoinWaitingList = async () => {
     if (!userName?.trim()) return alert("Please enter your name first.");
     if (waitingList.some((e) => e.name === userName)) return alert("You're already in the queue.");
-    const entry   = { name: userName, joinedAt: Date.now() };
+    let avatarEmoji = "";
+    let avatarColor = "";
+    try {
+      const userDoc = await getDoc(doc(db, "users", userName));
+      if (userDoc.exists()) {
+        avatarEmoji = userDoc.data().avatarEmoji || "";
+        avatarColor = userDoc.data().avatarColor || "";
+      }
+    } catch {}
+    const entry   = { name: userName, joinedAt: Date.now(), avatarEmoji, avatarColor };
     const updated = [...waitingList, entry];
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
@@ -457,6 +472,34 @@ export const useStationLogic = (station, user) => {
       message: `⏱️ ${userName} extended ${station.name} by ${extra} min (new total ${newDuration} min).` });
   };
 
+  const handleSetEta = async (etaMinutes) => {
+    if (!userName?.trim()) return;
+    const m = Number(etaMinutes);
+    if (!Number.isFinite(m) || m < 0 || m > 60) return;
+    const updated = waitingList.map((e) =>
+      e.name === userName ? { ...e, etaAt: Date.now() + m * 60_000, etaMinutes: m } : e
+    );
+    await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
+    setWaitingList(updated);
+    notifyTeams({ stationId: station.id, status: "Waiting", user: userName, duration: 0,
+      message: `🚶 ${userName} is on the way to ${station.name} — ETA ${m} min.` });
+  };
+
+  const handleClearEta = async () => {
+    const updated = waitingList.map((e) =>
+      e.name === userName ? { name: e.name, joinedAt: e.joinedAt, ...(e.confirmed ? { confirmed: true } : {}), ...(e.notifiedAt ? { notifiedAt: e.notifiedAt } : {}) } : e
+    );
+    await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
+    setWaitingList(updated);
+  };
+
+  const handleSnoozeOverdue = async (minutes = 5) => {
+    if (status !== "Occupied" || station.user !== userName) return;
+    setLastOverdueAt(Date.now() + minutes * 60_000 - 300_000);
+    notifyTeams({ stationId: station.id, status: "Occupied", user: userName,
+      message: `🤫 ${userName} snoozed reminder at ${station.name} for ${minutes} min.` });
+  };
+
   const handleConfirmTurn = async () => {
     const updated = waitingList.map((e, i) =>
       i === 0 && e.name === userName ? { ...e, confirmed: true } : e
@@ -479,6 +522,8 @@ export const useStationLogic = (station, user) => {
     handleJoinWaitingList, handleLeaveWaitingList, handleConfirmTurn,
     handleScheduleBooking, handleCancelScheduledBooking,
     handleExtendSession,
+    handleSetEta, handleClearEta,
+    handleSnoozeOverdue,
     toggleAudio,
   };
 };

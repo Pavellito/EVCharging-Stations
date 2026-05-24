@@ -36,6 +36,9 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
     handleScheduleBooking,
     handleCancelScheduledBooking,
     handleExtendSession,
+    handleSetEta,
+    handleClearEta,
+    handleSnoozeOverdue,
     toggleAudio
   } = useStationLogic(station, user);
 
@@ -172,7 +175,16 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               {station.user && (
                 <div className="mt-4 flex flex-col items-center gap-1.5 mx-auto w-fit">
                   <div className="flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
-                    <IconUser className="w-4 h-4 text-slate-400" />
+                    {station.userAvatarEmoji || station.userAvatarColor ? (
+                      <span
+                        className="inline-flex w-5 h-5 rounded-full items-center justify-center text-[10px] font-bold text-white"
+                        style={{ background: station.userAvatarColor || "rgb(71 85 105)" }}
+                      >
+                        {station.userAvatarEmoji || station.user.charAt(0).toUpperCase()}
+                      </span>
+                    ) : (
+                      <IconUser className="w-4 h-4 text-slate-400" />
+                    )}
                     <span className="font-semibold truncate max-w-[120px]">{station.user}</span>
                   </div>
                   {carBrand && (() => {
@@ -266,20 +278,70 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 <span className="text-[10px] text-slate-400 italic">{t("card.noOneWaiting")}</span>
               ) : (
                 <div className="flex flex-col gap-1">
-                  {waitingList.slice(0, 5).map((u, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <div className="inline-flex h-5 w-5 shrink-0 rounded-full items-center justify-center text-[9px] font-bold text-white bg-gradient-to-br from-slate-600 to-slate-800 shadow-sm">
-                        {u.name.charAt(0)}
+                  {waitingList.slice(0, 5).map((u, i) => {
+                    const etaLeftMs = u.etaAt ? u.etaAt - Date.now() : 0;
+                    const etaActive = etaLeftMs > 0;
+                    const etaLeftMin = Math.ceil(etaLeftMs / 60_000);
+                    return (
+                      <div key={i} className="flex items-center gap-2">
+                        <div
+                          className="inline-flex h-5 w-5 shrink-0 rounded-full items-center justify-center text-[9px] font-bold text-white shadow-sm"
+                          style={{
+                            background: u.avatarColor
+                              ? u.avatarColor
+                              : "linear-gradient(to bottom right, rgb(71 85 105), rgb(30 41 59))"
+                          }}
+                        >
+                          {u.avatarEmoji || u.name.charAt(0)}
+                        </div>
+                        <span className="text-xs text-slate-600 font-medium truncate flex-1">{u.name}</span>
+                        {etaActive && (
+                          <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
+                            🚶 ETA {etaLeftMin}m
+                          </span>
+                        )}
                       </div>
-                      <span className="text-xs text-slate-600 font-medium truncate">{u.name}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {waitingList.length > 5 && (
                     <span className="text-[10px] text-slate-400 ml-7">+{waitingList.length - 5} more</span>
                   )}
                 </div>
               )}
             </div>
+
+            {/* My ETA chips (only when I'm on the waitlist) */}
+            {meOnWaitlist && (() => {
+              const me = waitingList.find((e) => e.name === user?.name);
+              const etaLeftMs = me?.etaAt ? me.etaAt - Date.now() : 0;
+              const etaActive = etaLeftMs > 0;
+              return (
+                <div className="mt-2 flex items-center gap-1">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide mr-1">ETA:</span>
+                  {[2, 5, 10].map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => handleSetEta(m)}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors ${
+                        etaActive && me?.etaMinutes === m
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                      }`}
+                    >
+                      {m}m
+                    </button>
+                  ))}
+                  {etaActive && (
+                    <button
+                      onClick={handleClearEta}
+                      className="text-[10px] font-bold text-slate-500 hover:text-red-500 px-1.5 py-0.5"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Confirmation Action */}
             {countdown !== null && countdown > 0 && waitingList[0]?.name === user?.name && !waitingList[0]?.confirmed && (
@@ -339,6 +401,17 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                   +1 h
                 </button>
               </div>
+            )}
+
+            {/* Snooze (only when I'm overdue) */}
+            {isMyActiveSession && elapsed > expectedDuration * 60 && (
+              <button
+                onClick={() => handleSnoozeOverdue(5)}
+                className="col-span-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
+                title="Suppress the next reminder for 5 minutes"
+              >
+                🤫 Snooze 5 min
+              </button>
             )}
 
             {/* Stop Charging */}

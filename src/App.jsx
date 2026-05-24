@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
-import { collection, onSnapshot, doc, setDoc, getDocs, updateDoc, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, onSnapshot, doc, setDoc, getDocs, getDoc, updateDoc, query, where, orderBy, limit } from "firebase/firestore";
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
@@ -58,6 +58,21 @@ const App = () => {
     });
     return () => unsub();
   }, []);
+
+  // ── Sync avatar from user profile doc ───────────────────────────────────
+  useEffect(() => {
+    if (!user?.name) return;
+    const unsub = onSnapshot(doc(db, "users", user.name), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data();
+      setUser((prev) => ({
+        ...prev,
+        avatarEmoji: d.avatarEmoji || "",
+        avatarColor: d.avatarColor || "",
+      }));
+    });
+    return () => unsub();
+  }, [user?.name]);
 
   // ── Real-time broadcast banner feed ─────────────────────────────────────
   useEffect(() => {
@@ -199,10 +214,15 @@ const App = () => {
             {/* Profile avatar */}
             <button
               onClick={() => setShowProfile(true)}
-              className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white/10 hover:ring-white/30 transition-all flex-shrink-0"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white/10 hover:ring-white/30 transition-all flex-shrink-0"
+              style={{
+                background: user?.avatarColor
+                  ? user.avatarColor
+                  : "linear-gradient(to bottom right, rgb(59 130 246), rgb(29 78 216))"
+              }}
               title="Profile Settings"
             >
-              {user?.name ? user.name.charAt(0).toUpperCase() : '?'}
+              {user?.avatarEmoji || (user?.name ? user.name.charAt(0).toUpperCase() : '?')}
             </button>
 
             <div className="w-px h-4 bg-white/10 mx-1" />

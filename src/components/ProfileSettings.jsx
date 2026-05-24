@@ -132,6 +132,13 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
   const [carColor,    setCarColor]    = useState('');
   const [saving,      setSaving]      = useState(false);
   const [saved,       setSaved]       = useState(false);
+  // Quiet hours
+  const [quietEnabled, setQuietEnabled] = useState(false);
+  const [quietStart,   setQuietStart]   = useState('22:00');
+  const [quietEnd,     setQuietEnd]     = useState('07:00');
+  // Avatar
+  const [avatarEmoji, setAvatarEmoji] = useState('');
+  const [avatarColor, setAvatarColor] = useState('#3B82F6');
 
   // Load existing profile from Firestore
   useEffect(() => {
@@ -144,6 +151,12 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
         setCarBrand(data.carBrand   || '');
         setCarModel(data.carModel   || '');
         setCarColor(data.carColor   || '');
+        const q = data.quietHours || {};
+        setQuietEnabled(q.enabled === true);
+        setQuietStart(q.start || '22:00');
+        setQuietEnd(q.end || '07:00');
+        setAvatarEmoji(data.avatarEmoji || '');
+        setAvatarColor(data.avatarColor || '#3B82F6');
       }
     });
   }, [isOpen, user?.name]);
@@ -154,7 +167,12 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
     try {
       await setDoc(
         doc(db, 'users', user.name),
-        { displayName, email, carBrand, carModel, carColor, updatedAt: Date.now() },
+        {
+          displayName, email, carBrand, carModel, carColor,
+          quietHours: { enabled: quietEnabled, start: quietStart, end: quietEnd },
+          avatarEmoji, avatarColor,
+          updatedAt: Date.now(),
+        },
         { merge: true }
       );
       setSaved(true);
@@ -327,6 +345,88 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Avatar */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+                Avatar
+              </label>
+              <div className="flex items-center gap-4 mb-3">
+                <div
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold text-white shadow-md flex-shrink-0"
+                  style={{ backgroundColor: avatarColor }}
+                >
+                  {avatarEmoji || (displayName ? displayName.charAt(0).toUpperCase() : '?')}
+                </div>
+                <p className="text-xs text-slate-500">Pick an emoji and color, or leave blank to use your initial.</p>
+              </div>
+              <div className="grid grid-cols-8 gap-1.5 mb-3">
+                {['', '⚡', '🚗', '🏎️', '🔋', '🌱', '🦊', '🐢', '🐱', '🐶', '🐼', '🦁', '🚀', '🎯', '🌟', '🔥'].map((e) => (
+                  <button
+                    key={e || 'none'}
+                    type="button"
+                    onClick={() => setAvatarEmoji(e)}
+                    className={`aspect-square rounded-lg text-xl flex items-center justify-center border transition-all ${avatarEmoji === e
+                      ? 'border-blue-500 bg-blue-50 shadow-sm'
+                      : 'border-slate-100 bg-white hover:border-slate-300'}`}
+                    title={e ? `Use ${e}` : 'No emoji'}
+                  >
+                    {e || <span className="text-[10px] text-slate-400 font-bold">Aa</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B', '#1F2937'].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setAvatarColor(c)}
+                    className={`w-8 h-8 rounded-full transition-all ${avatarColor === c ? 'ring-2 ring-offset-2 ring-blue-500 scale-110' : 'hover:scale-105'}`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Quiet hours */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Quiet Hours
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setQuietEnabled((v) => !v)}
+                  className={`relative w-11 h-6 rounded-full transition-colors ${quietEnabled ? 'bg-blue-600' : 'bg-slate-300'}`}
+                  aria-pressed={quietEnabled}
+                >
+                  <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${quietEnabled ? 'left-5' : 'left-0.5'}`} />
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500 mb-3">No push or Teams DMs during this window.</p>
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">From</label>
+                  <input
+                    type="time"
+                    value={quietStart}
+                    onChange={(e) => setQuietStart(e.target.value)}
+                    disabled={!quietEnabled}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">To</label>
+                  <input
+                    type="time"
+                    value={quietEnd}
+                    onChange={(e) => setQuietEnd(e.target.value)}
+                    disabled={!quietEnabled}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50"
+                  />
+                </div>
               </div>
             </div>
           </div>

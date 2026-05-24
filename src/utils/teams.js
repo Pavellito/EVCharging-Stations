@@ -60,13 +60,26 @@ export const notifyTeams = async ({ stationId, status, user, duration, message }
  * sendTeamsDM — sends a personal Teams DM to a user via Power Automate.
  * Looks up the user's email from Firestore users/{userName}.email
  */
+const inQuietHours = (settings) => {
+  if (!settings || settings.enabled === false) return false;
+  const [sh, sm] = (settings.start || '22:00').split(':').map(Number);
+  const [eh, em] = (settings.end   || '07:00').split(':').map(Number);
+  const now = new Date();
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const s = sh * 60 + sm;
+  const e = eh * 60 + em;
+  return s === e ? false : s < e ? cur >= s && cur < e : cur >= s || cur < e;
+};
+
 export const sendTeamsDM = async ({ db, userName, title, message }) => {
   if (!userName) return;
   try {
     const { getDoc, doc } = await import('firebase/firestore');
     const snap = await getDoc(doc(db, 'users', userName));
     if (!snap.exists()) return;
-    const email = snap.data().email;
+    const data  = snap.data();
+    if (inQuietHours(data.quietHours)) return;
+    const email = data.email;
     if (!email) return; // user hasn't set their email yet
 
     await fetch('/.netlify/functions/send-teams-dm', {

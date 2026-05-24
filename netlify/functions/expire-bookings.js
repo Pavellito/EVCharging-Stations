@@ -25,6 +25,8 @@ exports.handler = async () => {
   const batch     = db.batch();
   let   expiredCount = 0;
 
+  const ONE_HOUR = 60 * 60 * 1000;
+
   snapshot.docs.forEach((docSnap) => {
     const data = docSnap.data();
 
@@ -38,6 +40,18 @@ exports.handler = async () => {
         });
         expiredCount++;
         console.log(`📅 Expired booking on ${data.name}`);
+      }
+    }
+
+    // Prune scheduled bookings whose end time was > 1h ago
+    if (Array.isArray(data.bookings) && data.bookings.length > 0) {
+      const cutoff = now - ONE_HOUR;
+      const kept   = data.bookings.filter((b) => Number(b?.end) > cutoff);
+      if (kept.length !== data.bookings.length) {
+        batch.update(docSnap.ref, { bookings: kept });
+        const removed = data.bookings.length - kept.length;
+        expiredCount += removed;
+        console.log(`🧹 Pruned ${removed} stale booking(s) on ${data.name}`);
       }
     }
 
