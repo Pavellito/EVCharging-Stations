@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import { notifyTeams, sendTeamsDM } from "../utils/teams";
 import { sendPushToUser } from "../utils/push";
 import { haptic } from "../utils/haptics";
+import { writeInboxItem } from "../utils/inbox";
 
 export const useStationLogic = (station, user) => {
   const userName = user?.name || "";
@@ -58,6 +59,7 @@ export const useStationLogic = (station, user) => {
         notifyTeams({ stationId: station.id, status: "ComingSoon", user: nextUser.name, duration: 0, message: msg });
         sendPushToUser({ db, userName: nextUser.name, title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
         sendTeamsDM({ db, userName: nextUser.name, title: "Get Ready! ⚡", message: `${station.name} frees up in ~5 minutes. You're next!` });
+        writeInboxItem({ userName: nextUser.name, type: "coming-soon", title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
         updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
       }
 
@@ -81,6 +83,8 @@ export const useStationLogic = (station, user) => {
             body: `Charging finished at ${station.name}. Please move your car.` });
           sendTeamsDM({ db, userName: station.user, title: "Time's Up! 🔌",
             message: `Charging finished at ${station.name}. Please move your car.` });
+          writeInboxItem({ userName: station.user, type: "time-up", title: "Time's Up! 🔌",
+            body: `Charging finished at ${station.name}. Please move your car.` });
           setLastOverdueAt(now);
         }
 
@@ -197,6 +201,8 @@ export const useStationLogic = (station, user) => {
           sendTeamsDM({ db, userName: droppedName,
             title: "Slot Released ⌛",
             message: `Your turn at ${station.name} expired (no confirmation in 5 min). Re-join the waitlist if still needed.` });
+          writeInboxItem({ userName: droppedName, type: "booking-expired", title: "Slot Released ⌛",
+            body: `Your turn at ${station.name} expired. Re-join the waitlist if still needed.` });
         }
 
         // Notify the newly promoted user
@@ -209,6 +215,8 @@ export const useStationLogic = (station, user) => {
           sendTeamsDM({ db, userName: result.promoted.name,
             title: "It's Your Turn! 🔔",
             message: `You're up at ${station.name}. Open the app and confirm within 5 minutes.` });
+          writeInboxItem({ userName: result.promoted.name, type: "your-turn", title: "It's Your Turn! 🔔",
+            body: `${station.name} is free. Confirm within 5 minutes.` });
         }
       } catch (e) {
         console.warn("Auto-expire transaction failed:", e);
@@ -343,6 +351,8 @@ export const useStationLogic = (station, user) => {
         body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
       sendTeamsDM({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
         message: `You can now charge at ${station.name}. Open the app and confirm within 5 minutes.` });
+      writeInboxItem({ userName: nextUp.name, type: "your-turn", title: "It's Your Turn! 🔔",
+        body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
     }
 
     await updateDoc(ref, payload);
