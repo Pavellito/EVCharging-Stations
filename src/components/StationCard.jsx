@@ -20,6 +20,7 @@ const StationCard = ({ station, user }) => {
     timestamp,
     booking,
     waitingList,
+    bookings,
     elapsed,
     countdown,
     joinedDuration,
@@ -30,12 +31,20 @@ const StationCard = ({ station, user }) => {
     handleJoinWaitingList,
     handleLeaveWaitingList,
     handleConfirmTurn,
+    handleScheduleBooking,
+    handleCancelScheduledBooking,
     toggleAudio
   } = useStationLogic(station, user);
 
   // Local UI state for modals
   const [showBooking, setShowBooking] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date(Date.now() + 30 * 60_000));
+  const [selectedDuration, setSelectedDuration] = useState(60); // minutes
+
+  // Filter upcoming bookings (end is in the future)
+  const upcomingBookings = (bookings || [])
+    .filter((b) => b.end > Date.now())
+    .sort((a, b) => a.start - b.start);
 
   // Fallback: fetch car info from user profile if not on station doc
   const [fetchedCar, setFetchedCar] = useState({ brand: "", model: "" });
@@ -58,6 +67,10 @@ const StationCard = ({ station, user }) => {
   const isBookingStation = ["Dudi Station", "Emanuel Station", "Shadi Station", "Yaniv Braver Station"].includes(station.name?.trim());
   const isWaitingListEnabled = ["Station26", "Station27", "Yaniv Braver Station", "Shadi Station"].includes(station.name?.trim());
   const meOnWaitlist = Array.isArray(waitingList) && waitingList.some(e => e.name === (user?.name || ""));
+  const firstInLine  = Array.isArray(waitingList) && waitingList[0];
+  const reservedHolder = firstInLine && (firstInLine.notifiedAt || firstInLine.confirmed) ? firstInLine : null;
+  const reservedForMe   = reservedHolder?.name === (user?.name || "");
+  const reservedForOther = reservedHolder && !reservedForMe;
 
   // Progress Ring Data
   let progress = 0;
@@ -172,6 +185,16 @@ const StationCard = ({ station, user }) => {
               <div className="text-lg font-bold text-slate-800">Booked by {booking.user}</div>
               <div className="text-sm text-slate-500 mt-1 font-medium">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
             </div>
+          ) : reservedForOther ? (
+            <div className="text-center">
+              <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
+                <IconClock className="w-8 h-8" />
+              </div>
+              <div className="text-lg font-bold text-slate-800">Reserved for {reservedHolder.name}</div>
+              <div className="text-xs text-amber-600 font-semibold mt-1">
+                {reservedHolder.confirmed ? "Confirmed — starting soon" : "Awaiting confirmation"}
+              </div>
+            </div>
           ) : (
             <div className="text-center">
               <button
@@ -179,10 +202,12 @@ const StationCard = ({ station, user }) => {
                 className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-white rounded-lg bg-gradient-to-br from-teal-400 to-lime-500 group-hover:from-teal-300 group-hover:to-lime-400 focus:ring-4 focus:outline-none focus:ring-lime-200 shadow-lg shadow-lime-500/30"
               >
                 <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-slate-900 rounded-md group-hover:bg-opacity-0 font-bold text-lg">
-                  Start Charging
+                  {reservedForMe ? "Start My Turn" : "Start Charging"}
                 </span>
               </button>
-              <p className="text-xs text-slate-400 mt-2 font-medium">Available for immediate use</p>
+              <p className="text-xs text-slate-400 mt-2 font-medium">
+                {reservedForMe ? "Your turn — go ahead!" : "Available for immediate use"}
+              </p>
             </div>
           )}
         </div>
@@ -243,10 +268,15 @@ const StationCard = ({ station, user }) => {
             {isBookingStation && (
               <button
                 onClick={() => setShowBooking(true)}
-                className="col-span-1 flex items-center justify-center gap-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
+                className="col-span-1 relative flex items-center justify-center gap-2 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
               >
                 <IconCalendar className="w-4 h-4 text-slate-400 group-hover/cal:text-blue-500 transition-colors" />
                 <span>Book Time</span>
+                {upcomingBookings.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-blue-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                    {upcomingBookings.length}
+                  </span>
+                )}
               </button>
             )}
 
@@ -269,29 +299,79 @@ const StationCard = ({ station, user }) => {
         {/* Modals */}
         {showBooking && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-4">Book a Time</h3>
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">
+              <h3 className="text-lg font-bold text-gray-900 mb-1">Schedule a Time Slot</h3>
+              <p className="text-xs text-slate-500 mb-4">{station.name}</p>
+
+              {/* Existing upcoming bookings */}
+              {upcomingBookings.length > 0 && (
+                <div className="mb-4 max-h-32 overflow-y-auto bg-slate-50 rounded-xl p-2 border border-slate-100">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 px-1">Upcoming</div>
+                  {upcomingBookings.map((b) => {
+                    const isMine = b.user === user?.name;
+                    return (
+                      <div key={b.id} className="flex items-center justify-between text-xs py-1 px-1">
+                        <span className="text-slate-700">
+                          <span className="font-semibold">{b.user}</span>
+                          <span className="text-slate-400"> · {new Date(b.start).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} → {new Date(b.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                        </span>
+                        {isMine && (
+                          <button
+                            onClick={() => handleCancelScheduledBooking(b.id)}
+                            className="text-[10px] text-red-500 hover:bg-red-50 px-1.5 py-0.5 rounded font-bold"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">Start time</label>
               <DatePicker
                 selected={selectedDate}
                 onChange={(d) => setSelectedDate(d)}
                 showTimeSelect
                 timeFormat="HH:mm"
                 timeIntervals={15}
+                minDate={new Date()}
                 dateFormat="MMMM d, yyyy h:mm aa"
-                className="w-full p-3 border border-gray-200 rounded-xl mb-6 focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full p-3 border border-gray-200 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none"
               />
+
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">Duration</label>
+              <div className="grid grid-cols-5 gap-2 mb-6">
+                {[30, 60, 90, 120, 180].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setSelectedDuration(m)}
+                    className={`py-2 rounded-lg text-xs font-bold border transition-all ${selectedDuration === m
+                      ? "bg-blue-600 text-white border-blue-600 shadow-md"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"}`}
+                  >
+                    {m < 60 ? `${m}m` : `${m / 60}h`}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setShowBooking(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium transition-colors"
                 >
-                  Cancel
+                  Close
                 </button>
                 <button
-                  onClick={() => { handleBookingSubmit(selectedDate); setShowBooking(false); }}
+                  onClick={async () => {
+                    const result = await handleScheduleBooking(selectedDate, selectedDuration);
+                    if (result?.ok) setShowBooking(false);
+                  }}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-lg shadow-blue-500/30 transition-all"
                 >
-                  Confirm Booking
+                  Schedule
                 </button>
               </div>
             </div>
