@@ -204,6 +204,20 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     }
   };
 
+  const sendDigestNow = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch("/.netlify/functions/morning-digest", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      toast.success(t("admin.digestSent", { n: data.pushed ?? 0, users: data.users ?? 0 }));
+    } catch (e) {
+      toast.error(t("admin.digestFailed", { err: e.message || String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveBroadcast = async () => {
     const trimmed = broadcastText.trim();
     if (!trimmed) {
@@ -300,6 +314,13 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                 <button onClick={saveBroadcast} className="mt-3 w-full py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold">
                   {broadcastText.trim() ? t("admin.publish") : t("admin.clearBcast")}
                 </button>
+
+                <div className="mt-6 pt-4 border-t border-slate-100">
+                  <button onClick={sendDigestNow} disabled={busy}
+                    className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-lg font-bold text-sm flex items-center justify-center gap-2">
+                    ☀️ {t("admin.sendDigestNow")}
+                  </button>
+                </div>
               </div>
             )}
 

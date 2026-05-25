@@ -67,7 +67,7 @@ const App = () => {
     setUser(userData);
     localStorage.setItem("userCredentials", JSON.stringify(userData));
     setShowForm(false);
-    await setDoc(doc(db, "users", canonical), { name: canonical, joinedAt: Date.now() }, { merge: true });
+    await setDoc(doc(db, "users", canonical), { name: canonical, joinedAt: Date.now(), dailyDigest: true }, { merge: true });
     toast.success(t("app.welcomeToast", { name: canonical }));
   };
 

@@ -74,9 +74,10 @@ exports.handler = async () => {
 
   // Fetch opted-in users
   const usersSnap = await db.collection("users").get();
+  // Default-ON: only users who explicitly opted out (dailyDigest === false) are skipped
   const candidates = usersSnap.docs
     .map((d) => ({ name: d.id, ...d.data() }))
-    .filter((u) => u.dailyDigest === true)
+    .filter((u) => u.dailyDigest !== false)
     .filter((u) => !inQuietHours(u.quietHours));
 
   const title = "Good morning ⚡";

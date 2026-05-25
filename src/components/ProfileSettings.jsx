@@ -161,7 +161,7 @@ export const ProfileSettings = ({ isOpen, onClose, user }) => {
         setQuietEnd(q.end || '07:00');
         setAvatarEmoji(data.avatarEmoji || '');
         setAvatarColor(data.avatarColor || '#3B82F6');
-        setDailyDigest(data.dailyDigest === true);
+        setDailyDigest(data.dailyDigest !== false);
       }
     });
   }, [isOpen, user?.name]);
