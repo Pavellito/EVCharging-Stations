@@ -30,21 +30,35 @@ exports.handler = async () => {
   snapshot.docs.forEach((docSnap) => {
     const data = docSnap.data();
 
-    if (data.status !== "Free") {
-      batch.update(docSnap.ref, {
-        status:             "Free",
-        user:               "",
-        timestamp:          null,
-        duration:           null,
-        booking:            null,
-        bookingStart:       null,
-        bookingEnd:         null,
-        waitingList:        [],
-        comingSoonNotified: false,
-      });
-      resetCount++;
-      console.log(`🔄 Reset station: ${data.name} (was ${data.status})`);
-    }
+    // Conditions that warrant a reset:
+    //  - station isn't already Free
+    //  - station IS Free but has lingering waitlist entries from earlier in the day
+    //  - station has expired-but-not-cleared booking arrays
+    const hasWaitlist = Array.isArray(data.waitingList) && data.waitingList.length > 0;
+    const hasStaleBookings = Array.isArray(data.bookings) && data.bookings.length > 0;
+    const shouldReset = data.status !== "Free" || hasWaitlist || hasStaleBookings;
+
+    if (!shouldReset) return;
+
+    batch.update(docSnap.ref, {
+      status:             "Free",
+      user:               "",
+      userCar:            "",
+      userCarBrand:       "",
+      userAvatarEmoji:    "",
+      userAvatarColor:    "",
+      timestamp:          null,
+      duration:           null,
+      booking:            null,
+      bookingStart:       null,
+      bookingEnd:         null,
+      bookings:           [],
+      waitingList:        [],
+      comingSoonNotified: false,
+      escalationLevel:    0,
+    });
+    resetCount++;
+    console.log(`🔄 Reset station: ${data.name} (was ${data.status}, waitlist=${data.waitingList?.length || 0})`);
   });
 
   if (resetCount > 0) await batch.commit();

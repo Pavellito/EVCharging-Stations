@@ -218,6 +218,22 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     }
   };
 
+  const runResetNow = async () => {
+    if (!window.confirm(t("admin.resetAllConfirm"))) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/.netlify/functions/daily-reset", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      toast.success(t("admin.resetRan", { n: data.reset ?? 0 }));
+      await refresh();
+    } catch (e) {
+      toast.error(t("admin.resetFailed", { err: e.message || String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const saveBroadcast = async () => {
     const trimmed = broadcastText.trim();
     if (!trimmed) {
@@ -315,10 +331,14 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                   {broadcastText.trim() ? t("admin.publish") : t("admin.clearBcast")}
                 </button>
 
-                <div className="mt-6 pt-4 border-t border-slate-100">
+                <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
                   <button onClick={sendDigestNow} disabled={busy}
                     className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-lg font-bold text-sm flex items-center justify-center gap-2">
                     ☀️ {t("admin.sendDigestNow")}
+                  </button>
+                  <button onClick={runResetNow} disabled={busy}
+                    className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-lg font-bold text-sm flex items-center justify-center gap-2">
+                    🔄 {t("admin.runResetNow")}
                   </button>
                 </div>
               </div>
