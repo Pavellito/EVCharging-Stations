@@ -207,7 +207,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
   const sendDigestNow = async () => {
     setBusy(true);
     try {
-      const res = await fetch("/.netlify/functions/morning-digest", { method: "POST" });
+      const res = await fetch("/.netlify/functions/run-digest", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       toast.success(t("admin.digestSent", { n: data.pushed ?? 0, users: data.users ?? 0 }));
@@ -222,7 +222,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     if (!window.confirm(t("admin.resetAllConfirm"))) return;
     setBusy(true);
     try {
-      const res = await fetch("/.netlify/functions/daily-reset", { method: "POST" });
+      const res = await fetch("/.netlify/functions/run-reset", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       toast.success(t("admin.resetRan", { n: data.reset ?? 0 }));

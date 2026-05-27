@@ -3,6 +3,7 @@
  * Clears bookings whose bookingEnd time has passed.
  * Configure in netlify.toml with schedule = "* * * * *"
  */
+const { schedule } = require("@netlify/functions");
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) {
@@ -17,7 +18,7 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-exports.handler = async () => {
+exports.handler = schedule("* * * * *", async () => {
   const now         = Date.now();
   const stationsRef = db.collection("stations");
   const snapshot    = await stationsRef.get();
@@ -76,4 +77,4 @@ exports.handler = async () => {
   console.log(`✅ expire-bookings: processed ${expiredCount} station(s)`);
 
   return { statusCode: 200, body: JSON.stringify({ expired: expiredCount }) };
-};
+});

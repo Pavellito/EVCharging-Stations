@@ -3,6 +3,7 @@
  * Validates all FCM tokens in Firestore and removes stale/unregistered ones.
  * Configure in netlify.toml with schedule = "0 3 * * *"
  */
+const { schedule } = require("@netlify/functions");
 const admin = require("firebase-admin");
 
 if (!admin.apps.length) {
@@ -31,7 +32,7 @@ async function validateToken(token) {
   }
 }
 
-exports.handler = async () => {
+exports.handler = schedule("0 3 * * *", async () => {
   const snapshot    = await db.collection("pushTokens").get();
   let   removedCount = 0;
 
@@ -67,4 +68,4 @@ exports.handler = async () => {
 
   console.log(`✅ cleanup-tokens: removed ${removedCount} stale token(s)`);
   return { statusCode: 200, body: JSON.stringify({ removed: removedCount }) };
-};
+});
