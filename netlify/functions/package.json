@@ -1,0 +1,4 @@
+{
+  "type": "commonjs",
+  "_comment": "Override the repo-root package.json's type:module. Netlify Functions are written in CommonJS (exports.handler = ...) and Node 20's Lambda runtime would otherwise load them as ES modules and fail with Runtime.HandlerNotFound."
+}
