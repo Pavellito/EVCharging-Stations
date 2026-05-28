@@ -1,13 +1,17 @@
 /**
- * daily-reset — scheduled function.
- * Fires at 15:00 UTC (18:00 Israel time, IDT). Releases all stations to Free
- * and clears waitlists/bookings. Schedule declared inline via the
- * @netlify/functions schedule() wrapper. Manual testing goes through run-reset.js.
+ * daily-reset — plain HTTP function.
+ * Triggered on schedule by the GitHub Actions workflow (.github/workflows/cron.yml)
+ * which POSTs to this endpoint at 15:00 UTC (18:00 Israel time). Also callable
+ * by the admin "Run reset now" button for manual testing.
  */
-const { schedule } = require("@netlify/functions");
 const { runReset } = require("./lib/resetCore");
 
-exports.handler = schedule("0 15 * * *", async () => {
-  const result = await runReset();
-  return { statusCode: 200, body: JSON.stringify(result) };
-});
+exports.handler = async () => {
+  try {
+    const result = await runReset();
+    return { statusCode: 200, body: JSON.stringify(result) };
+  } catch (e) {
+    console.error("daily-reset error:", e);
+    return { statusCode: 500, body: JSON.stringify({ error: e.message }) };
+  }
+};

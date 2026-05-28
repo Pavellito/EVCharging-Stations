@@ -1,0 +1,43 @@
+name: Scheduled tasks (digest + daily reset)
+
+# GitHub Actions cron triggers — UTC. Note: GitHub Actions schedules can be
+# delayed up to ~15 min during peak load.
+#  - 05:00 UTC = 08:00 IDT (summer) / 07:00 IST (winter) → morning digest
+#  - 15:00 UTC = 18:00 IDT (summer) / 17:00 IST (winter) → daily reset
+on:
+  schedule:
+    - cron: "0 5 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch: # also allow manual run from the Actions tab
+
+jobs:
+  fire-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine which job to run
+        id: which
+        run: |
+          HOUR=$(date -u +%-H)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Manual: fire both
+            echo "target=both" >> $GITHUB_OUTPUT
+          elif [ "$HOUR" -ge 14 ] && [ "$HOUR" -le 16 ]; then
+            echo "target=reset" >> $GITHUB_OUTPUT
+          else
+            echo "target=digest" >> $GITHUB_OUTPUT
+          fi
+          echo "Hour: $HOUR  Target: $(cat $GITHUB_OUTPUT | grep target)"
+
+      - name: Morning digest
+        if: ${{ steps.which.outputs.target == 'digest' || steps.which.outputs.target == 'both' }}
+        run: |
+          set -e
+          RESPONSE=$(curl -fsS -X POST "${{ secrets.APP_URL }}/.netlify/functions/morning-digest")
+          echo "Digest response: $RESPONSE"
+
+      - name: Daily reset
+        if: ${{ steps.which.outputs.target == 'reset' || steps.which.outputs.target == 'both' }}
+        run: |
+          set -e
+          RESPONSE=$(curl -fsS -X POST "${{ secrets.APP_URL }}/.netlify/functions/daily-reset")
+          echo "Reset response: $RESPONSE"
