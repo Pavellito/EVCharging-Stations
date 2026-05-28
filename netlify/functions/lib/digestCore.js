@@ -59,13 +59,19 @@ async function sendToUser(userName, title, body) {
 
 /** Runs the digest. Returns a result object with counts. */
 async function runDigest() {
-  const stationsSnap = await db.collection("stations").get();
+  const t0 = Date.now();
+
+  // Fetch stations + users in parallel (was sequential — saved ~500ms)
+  const [stationsSnap, usersSnap] = await Promise.all([
+    db.collection("stations").get(),
+    db.collection("users").get(),
+  ]);
+
   const stations = stationsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const free     = stations.filter((s) => s.status === "Free").length;
   const occupied = stations.filter((s) => s.status === "Occupied").length;
   const total    = stations.length;
 
-  const usersSnap = await db.collection("users").get();
   // Default-ON: only users who explicitly opted out are skipped
   const candidates = usersSnap.docs
     .map((d) => ({ name: d.id, ...d.data() }))
@@ -75,13 +81,15 @@ async function runDigest() {
   const title = "Good morning ⚡";
   const body  = `${free} of ${total} stations are free right now. ${occupied} in use.`;
 
-  let pushed = 0;
-  for (const u of candidates) {
-    pushed += await sendToUser(u.name, title, body);
-  }
+  // Parallelize FCM sends. With N users serial this was ~N seconds and
+  // tripped the Netlify 10s function timeout (HTTP 502). Promise.all
+  // collapses that to ~1s regardless of how many users opted in.
+  const results = await Promise.all(candidates.map((u) => sendToUser(u.name, title, body)));
+  const pushed  = results.reduce((a, b) => a + b, 0);
 
-  console.log(`📬 morning-digest: pushed to ${pushed} device(s) across ${candidates.length} user(s)`);
-  return { pushed, users: candidates.length, free, occupied };
+  const elapsed = Date.now() - t0;
+  console.log(`📬 morning-digest: pushed to ${pushed} device(s) across ${candidates.length} user(s) in ${elapsed}ms`);
+  return { pushed, users: candidates.length, free, occupied, ms: elapsed };
 }
 
 module.exports = { runDigest };
