@@ -8,7 +8,13 @@ on:
   schedule:
     - cron: "0 5 * * *"
     - cron: "0 15 * * *"
-  workflow_dispatch: # also allow manual run from the Actions tab
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which job to run when triggered manually"
+        type: choice
+        default: both
+        options: [both, digest, reset]
 
 jobs:
   fire-cron:
@@ -17,27 +23,59 @@ jobs:
       - name: Determine which job to run
         id: which
         run: |
-          HOUR=$(date -u +%-H)
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Manual: fire both
-            echo "target=both" >> $GITHUB_OUTPUT
-          elif [ "$HOUR" -ge 14 ] && [ "$HOUR" -le 16 ]; then
-            echo "target=reset" >> $GITHUB_OUTPUT
+            echo "target=${{ inputs.target }}" >> $GITHUB_OUTPUT
           else
-            echo "target=digest" >> $GITHUB_OUTPUT
+            HOUR=$(date -u +%-H)
+            if [ "$HOUR" -ge 14 ] && [ "$HOUR" -le 16 ]; then
+              echo "target=reset" >> $GITHUB_OUTPUT
+            else
+              echo "target=digest" >> $GITHUB_OUTPUT
+            fi
           fi
-          echo "Hour: $HOUR  Target: $(cat $GITHUB_OUTPUT | grep target)"
+
+      - name: Validate APP_URL secret
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::error::APP_URL secret is not set. Add it in Settings → Secrets → Actions."
+            exit 1
+          fi
+          case "$APP_URL" in
+            http://*|https://*) ;;
+            *) echo "::error::APP_URL must start with http:// or https:// — got something else."; exit 1 ;;
+          esac
+          # Strip trailing slash if present, write back to step output for clarity
+          CLEAN="${APP_URL%/}"
+          echo "APP_URL is set (length ${#APP_URL}). Trailing slash: $([ "$CLEAN" = "$APP_URL" ] && echo no || echo yes)"
 
       - name: Morning digest
         if: ${{ steps.which.outputs.target == 'digest' || steps.which.outputs.target == 'both' }}
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
         run: |
-          set -e
-          RESPONSE=$(curl -fsS -X POST "${{ secrets.APP_URL }}/.netlify/functions/morning-digest")
-          echo "Digest response: $RESPONSE"
+          URL="${APP_URL%/}/.netlify/functions/morning-digest"
+          echo "POSTing to: ${URL/${APP_URL}/<APP_URL>}"
+          HTTP=$(curl -sS -o /tmp/body.txt -w "%{http_code}" -X POST "$URL" || echo "curl_failed")
+          echo "HTTP status: $HTTP"
+          echo "Response body:"; cat /tmp/body.txt; echo
+          if [ "$HTTP" != "200" ]; then
+            echo "::error::Digest failed with HTTP $HTTP"
+            exit 1
+          fi
 
       - name: Daily reset
         if: ${{ steps.which.outputs.target == 'reset' || steps.which.outputs.target == 'both' }}
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
         run: |
-          set -e
-          RESPONSE=$(curl -fsS -X POST "${{ secrets.APP_URL }}/.netlify/functions/daily-reset")
-          echo "Reset response: $RESPONSE"
+          URL="${APP_URL%/}/.netlify/functions/daily-reset"
+          echo "POSTing to: ${URL/${APP_URL}/<APP_URL>}"
+          HTTP=$(curl -sS -o /tmp/body.txt -w "%{http_code}" -X POST "$URL" || echo "curl_failed")
+          echo "HTTP status: $HTTP"
+          echo "Response body:"; cat /tmp/body.txt; echo
+          if [ "$HTTP" != "200" ]; then
+            echo "::error::Reset failed with HTTP $HTTP"
+            exit 1
+          fi
