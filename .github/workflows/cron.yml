@@ -4,10 +4,13 @@ name: Scheduled tasks (digest + daily reset)
 # delayed up to ~15 min during peak load.
 #  - 05:00 UTC = 08:00 IDT (summer) / 07:00 IST (winter) → morning digest
 #  - 15:00 UTC = 18:00 IDT (summer) / 17:00 IST (winter) → daily reset
+#
+# Day-of-week 0-4 = Sunday through Thursday = Israel work week.
+# Friday (5) and Saturday (6) are weekend — no digest, no reset.
 on:
   schedule:
-    - cron: "0 5 * * *"
-    - cron: "0 15 * * *"
+    - cron: "0 5 * * 0-4"
+    - cron: "0 15 * * 0-4"
   workflow_dispatch:
     inputs:
       target:
@@ -15,6 +18,11 @@ on:
         type: choice
         default: both
         options: [both, digest, reset]
+
+# Prevent overlapping runs (e.g. if someone clicks Run workflow twice).
+concurrency:
+  group: scheduled-tasks
+  cancel-in-progress: false
 
 jobs:
   fire-cron:
