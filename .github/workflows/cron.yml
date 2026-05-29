@@ -1,16 +1,16 @@
 name: Scheduled tasks (digest + daily reset)
 
-# GitHub Actions cron triggers — UTC. Note: GitHub Actions schedules can be
-# delayed up to ~15 min during peak load.
+# GitHub Actions cron triggers — UTC (no timezone support in cron).
+# Schedules can be delayed up to ~15 min during peak load.
 #  - 05:00 UTC = 08:00 IDT (summer) / 07:00 IST (winter) → morning digest
-#  - 15:00 UTC = 18:00 IDT (summer) / 17:00 IST (winter) → daily reset
+#  - 14:00 UTC = 17:00 IDT (summer) / 16:00 IST (winter) → daily reset
 #
 # Day-of-week 0-4 = Sunday through Thursday = Israel work week.
 # Friday (5) and Saturday (6) are weekend — no digest, no reset.
 on:
   schedule:
     - cron: "0 5 * * 0-4"
-    - cron: "0 15 * * 0-4"
+    - cron: "0 14 * * 0-4"
   workflow_dispatch:
     inputs:
       target:
