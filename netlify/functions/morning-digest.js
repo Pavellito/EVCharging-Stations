@@ -9,9 +9,10 @@
  */
 const { runDigest } = require("./lib/digestCore");
 
-exports.handler = async () => {
+exports.handler = async (event) => {
   try {
-    const result = await runDigest();
+    const force = (event?.queryStringParameters?.force === "1");
+    const result = await runDigest({ force });
     return { statusCode: 200, body: JSON.stringify(result) };
   } catch (e) {
     console.error("morning-digest error:", e);

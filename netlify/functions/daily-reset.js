@@ -6,9 +6,10 @@
  */
 const { runReset } = require("./lib/resetCore");
 
-exports.handler = async () => {
+exports.handler = async (event) => {
   try {
-    const result = await runReset();
+    const force = (event?.queryStringParameters?.force === "1");
+    const result = await runReset({ force });
     return { statusCode: 200, body: JSON.stringify(result) };
   } catch (e) {
     console.error("daily-reset error:", e);

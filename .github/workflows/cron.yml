@@ -1,16 +1,25 @@
 name: Scheduled tasks (digest + daily reset)
 
 # GitHub Actions cron triggers — UTC (no timezone support in cron).
-# Schedules can be delayed up to ~15 min during peak load.
-#  - 05:00 UTC = 08:00 IDT (summer) / 07:00 IST (winter) → morning digest
-#  - 14:00 UTC = 17:00 IDT (summer) / 16:00 IST (winter) → daily reset
+# Schedules can be delayed up to ~15+ minutes during peak load, and runs
+# are occasionally skipped entirely on free plans. To compensate we fire
+# multiple times per window and rely on a Firestore-backed idempotency
+# check in runDigest/runReset — the first successful run records itself,
+# subsequent triggers within the dedup window no-op.
+#
+#  Morning digest (08:00 IDT) — try 05:00, 05:20, 05:40 UTC
+#  Daily reset    (17:00 IDT) — try 14:00, 14:20, 14:40 UTC
 #
 # Day-of-week 0-4 = Sunday through Thursday = Israel work week.
 # Friday (5) and Saturday (6) are weekend — no digest, no reset.
 on:
   schedule:
     - cron: "0 5 * * 0-4"
+    - cron: "20 5 * * 0-4"
+    - cron: "40 5 * * 0-4"
     - cron: "0 14 * * 0-4"
+    - cron: "20 14 * * 0-4"
+    - cron: "40 14 * * 0-4"
   workflow_dispatch:
     inputs:
       target:

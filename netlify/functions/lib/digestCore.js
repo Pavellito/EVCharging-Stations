@@ -57,9 +57,43 @@ async function sendToUser(userName, title, body) {
   return sent;
 }
 
-/** Runs the digest. Returns a result object with counts. */
-async function runDigest() {
+// Idempotency: skip if we already fired in the last `windowMs`. Returns
+// { firedAt } from Firestore so the caller can include it in the response.
+const DEDUP_DOC = "cron-state";
+async function alreadyFired(kind, windowMs) {
+  try {
+    const snap = await db.collection("config").doc(DEDUP_DOC).get();
+    if (!snap.exists) return null;
+    const lastAt = snap.data()?.[`${kind}FiredAt`] || 0;
+    if (Date.now() - lastAt < windowMs) return { firedAt: lastAt };
+    return null;
+  } catch { return null; }
+}
+async function markFired(kind) {
+  try {
+    await db.collection("config").doc(DEDUP_DOC).set(
+      { [`${kind}FiredAt`]: Date.now() }, { merge: true }
+    );
+  } catch (e) { console.warn("markFired failed:", e); }
+}
+
+/**
+ * Runs the digest.
+ * @param {{ force?: boolean }} opts - pass { force: true } to bypass idempotency
+ */
+async function runDigest(opts = {}) {
   const t0 = Date.now();
+
+  // Idempotency — skip if a digest fired in the last 12h. Lets us safely
+  // fire from multiple cron triggers (05:00, 05:30, 06:00 UTC) without
+  // sending duplicate pushes. GitHub Actions delays no longer matter.
+  if (!opts.force) {
+    const already = await alreadyFired("digest", 12 * 60 * 60 * 1000);
+    if (already) {
+      console.log(`⏭  digest already fired at ${new Date(already.firedAt).toISOString()} — skipping`);
+      return { skipped: true, lastFiredAt: already.firedAt };
+    }
+  }
 
   // Fetch stations + users in parallel (was sequential — saved ~500ms)
   const [stationsSnap, usersSnap] = await Promise.all([
@@ -86,6 +120,9 @@ async function runDigest() {
   // collapses that to ~1s regardless of how many users opted in.
   const results = await Promise.all(candidates.map((u) => sendToUser(u.name, title, body)));
   const pushed  = results.reduce((a, b) => a + b, 0);
+
+  // Record the run so redundant cron triggers within the next 12h no-op.
+  await markFired("digest");
 
   const elapsed = Date.now() - t0;
   console.log(`📬 morning-digest: pushed to ${pushed} device(s) across ${candidates.length} user(s) in ${elapsed}ms`);
