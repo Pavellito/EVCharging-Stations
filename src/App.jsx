@@ -102,6 +102,45 @@ const App = () => {
     return () => unsub();
   }, []);
 
+  // ── Client-side cron fallback ───────────────────────────────────────────
+  // GitHub Actions scheduled triggers can be skipped during peak load. If
+  // someone opens the app within the expected fire window on a workday,
+  // poke the function ourselves. The server-side idempotency check
+  // (config/cron-state in Firestore) ensures only ONE push goes out per
+  // day no matter how many clients trigger it.
+  useEffect(() => {
+    if (!user?.name) return;
+
+    const hour = parseInt(
+      new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem", hour: "numeric", hour12: false }),
+      10
+    );
+    const weekday = new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem", weekday: "short" });
+    const isIsraelWorkday = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(weekday);
+    if (!isIsraelWorkday) return;
+
+    const targets = [];
+    if (hour === 8)  targets.push("morning-digest");
+    if (hour === 17) targets.push("daily-reset");
+    if (targets.length === 0) return;
+
+    // Random 2–7s delay so concurrent clients don't all stampede the function
+    // at the same millisecond. First one wins via the Firestore dedup; the
+    // others see "already fired" and no-op.
+    const jitter = 2000 + Math.random() * 5000;
+    targets.forEach((fn) => {
+      setTimeout(() => {
+        fetch(`/.netlify/functions/${fn}`, { method: "POST" })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data.skipped) console.log(`[cron-fallback] ${fn}: already fired today`);
+            else              console.log(`[cron-fallback] ${fn}: fired`, data);
+          })
+          .catch(() => { /* silent */ });
+      }, jitter);
+    });
+  }, [user?.name]);
+
   // ── Fetch rolling avg session duration for wait predictions ─────────────
   useEffect(() => {
     (async () => {
