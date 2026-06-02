@@ -119,9 +119,13 @@ const App = () => {
     const isIsraelWorkday = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(weekday);
     if (!isIsraelWorkday) return;
 
+    // Wider windows than the GH Actions cron — the server-side date-based
+    // dedup ensures only ONE push per day no matter how many clients trigger
+    // it. So safe to fire whenever someone opens the app in a reasonable
+    // morning/afternoon window.
     const targets = [];
-    if (hour === 8)  targets.push("morning-digest");
-    if (hour === 17) targets.push("daily-reset");
+    if (hour >= 8  && hour < 12) targets.push("morning-digest");
+    if (hour >= 17 && hour < 23) targets.push("daily-reset");
     if (targets.length === 0) return;
 
     // Random 2–7s delay so concurrent clients don't all stampede the function

@@ -13,19 +13,25 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 
 const DEDUP_DOC = "cron-state";
-async function alreadyFired(kind, windowMs) {
+function israelToday() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+}
+async function alreadyFiredToday(kind) {
   try {
     const snap = await db.collection("config").doc(DEDUP_DOC).get();
     if (!snap.exists) return null;
-    const lastAt = snap.data()?.[`${kind}FiredAt`] || 0;
-    if (Date.now() - lastAt < windowMs) return { firedAt: lastAt };
+    const data = snap.data() || {};
+    if (data[`${kind}Date`] === israelToday()) {
+      return { firedAt: data[`${kind}FiredAt`] || 0, date: data[`${kind}Date`] };
+    }
     return null;
   } catch { return null; }
 }
-async function markFired(kind) {
+async function markFiredToday(kind) {
   try {
     await db.collection("config").doc(DEDUP_DOC).set(
-      { [`${kind}FiredAt`]: Date.now() }, { merge: true }
+      { [`${kind}Date`]: israelToday(), [`${kind}FiredAt`]: Date.now() },
+      { merge: true }
     );
   } catch (e) { console.warn("markFired failed:", e); }
 }
@@ -35,13 +41,14 @@ async function markFired(kind) {
  * @param {{ force?: boolean }} opts - pass { force: true } to bypass idempotency
  */
 async function runReset(opts = {}) {
-  // Skip if a reset fired in the last 6h. Lets redundant cron triggers
-  // safely fire from multiple times (14:00, 14:30, 15:00 UTC).
+  // Skip if a reset already fired today (Israel calendar date). A time
+  // window blocked legitimate same-time-next-day fires when a test ran
+  // late the previous day; date-based check avoids that whole class of bug.
   if (!opts.force) {
-    const already = await alreadyFired("reset", 6 * 60 * 60 * 1000);
+    const already = await alreadyFiredToday("reset");
     if (already) {
-      console.log(`⏭  reset already fired at ${new Date(already.firedAt).toISOString()} — skipping`);
-      return { skipped: true, lastFiredAt: already.firedAt };
+      console.log(`⏭  reset already fired today (${already.date}) — skipping`);
+      return { skipped: true, lastFiredAt: already.firedAt, date: already.date };
     }
   }
 
@@ -78,7 +85,8 @@ async function runReset(opts = {}) {
   });
 
   if (resetCount > 0) await batch.commit();
-  await markFired("reset");
+  // Skip dedup write when force=true so a manual test doesn't block today's real fire.
+  if (!opts.force) await markFiredToday("reset");
   console.log(`✅ daily-reset: released ${resetCount} station(s) to Free`);
   return { reset: resetCount };
 }

@@ -57,22 +57,30 @@ async function sendToUser(userName, title, body) {
   return sent;
 }
 
-// Idempotency: skip if we already fired in the last `windowMs`. Returns
-// { firedAt } from Firestore so the caller can include it in the response.
+// Idempotency: date-based, NOT time-window-based.
+// We compare against today's Israel calendar date so a fire at 22:00 yesterday
+// doesn't block today's 08:00 fire — a 12h time window did exactly that bug.
 const DEDUP_DOC = "cron-state";
-async function alreadyFired(kind, windowMs) {
+function israelToday() {
+  // en-CA gives "YYYY-MM-DD" which is sortable and unambiguous
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" });
+}
+async function alreadyFiredToday(kind) {
   try {
     const snap = await db.collection("config").doc(DEDUP_DOC).get();
     if (!snap.exists) return null;
-    const lastAt = snap.data()?.[`${kind}FiredAt`] || 0;
-    if (Date.now() - lastAt < windowMs) return { firedAt: lastAt };
+    const data = snap.data() || {};
+    if (data[`${kind}Date`] === israelToday()) {
+      return { firedAt: data[`${kind}FiredAt`] || 0, date: data[`${kind}Date`] };
+    }
     return null;
   } catch { return null; }
 }
-async function markFired(kind) {
+async function markFiredToday(kind) {
   try {
     await db.collection("config").doc(DEDUP_DOC).set(
-      { [`${kind}FiredAt`]: Date.now() }, { merge: true }
+      { [`${kind}Date`]: israelToday(), [`${kind}FiredAt`]: Date.now() },
+      { merge: true }
     );
   } catch (e) { console.warn("markFired failed:", e); }
 }
@@ -84,14 +92,15 @@ async function markFired(kind) {
 async function runDigest(opts = {}) {
   const t0 = Date.now();
 
-  // Idempotency — skip if a digest fired in the last 12h. Lets us safely
-  // fire from multiple cron triggers (05:00, 05:30, 06:00 UTC) without
-  // sending duplicate pushes. GitHub Actions delays no longer matter.
+  // Idempotency — skip if a digest already fired today (Israel calendar
+  // date). Lets us safely fire from multiple cron triggers AND the client
+  // fallback without duplicating, while letting tomorrow's morning fire
+  // through even if a test fire happened late yesterday.
   if (!opts.force) {
-    const already = await alreadyFired("digest", 12 * 60 * 60 * 1000);
+    const already = await alreadyFiredToday("digest");
     if (already) {
-      console.log(`⏭  digest already fired at ${new Date(already.firedAt).toISOString()} — skipping`);
-      return { skipped: true, lastFiredAt: already.firedAt };
+      console.log(`⏭  digest already fired today (${already.date}) — skipping`);
+      return { skipped: true, lastFiredAt: already.firedAt, date: already.date };
     }
   }
 
@@ -121,8 +130,9 @@ async function runDigest(opts = {}) {
   const results = await Promise.all(candidates.map((u) => sendToUser(u.name, title, body)));
   const pushed  = results.reduce((a, b) => a + b, 0);
 
-  // Record the run so redundant cron triggers within the next 12h no-op.
-  await markFired("digest");
+  // Record the run so other triggers TODAY no-op. Skip when force=true so
+  // a manual test doesn't block the legitimate same-day fire.
+  if (!opts.force) await markFiredToday("digest");
 
   const elapsed = Date.now() - t0;
   console.log(`📬 morning-digest: pushed to ${pushed} device(s) across ${candidates.length} user(s) in ${elapsed}ms`);
