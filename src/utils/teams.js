@@ -1,30 +1,19 @@
-// Status → emoji map
-const STATUS_EMOJI = {
-  Occupied:         '🔌',
-  Free:             '✅',
-  Waiting:          '⏳',
-  LeftWaiting:      '👋',
-  NextUp:           '🔔',
-  ComingSoon:       '⚡',
-  Overdue:          '⏰',
-  BookingCancelled: '❌',
-  ConfirmedTurn:    '✅',
-  Maintenance:      '🔧',
-};
-
 /**
- * notifyTeams — posts an Adaptive Card directly to a Teams incoming webhook.
- * Set VITE_TEAMS_WEBHOOK_URL in your .env (and in Netlify env vars for prod).
+ * notifyTeams — posts a card to a Teams channel via the VITE_TEAMS_WEBHOOK_URL
+ * webhook (a Power Automate "Workflows" trigger). Set it in .env and in Netlify.
+ *
+ * IMPORTANT: the Power Automate "When a Teams webhook request is received"
+ * trigger strips non-ASCII characters on ingestion (emoji -> "?", "—" -> "�"),
+ * so keep all text sent here plain ASCII. Do not add emoji or em dashes.
  *
  * @param {{ stationId: string, status: string, user: string, duration?: number, message?: string }} payload
  */
 export const notifyTeams = async ({ stationId, status, user, duration, message }) => {
 
-  const emoji   = STATUS_EMOJI[status] || '📡';
-  const summary = message || `${emoji} ${user} — ${status} at ${stationId}`;
+  const summary = message || `${user} - ${status} at ${stationId}`;
   const durationText = duration ? `${duration} min` : undefined;
 
-  // Teams Adaptive Card (MessageCard format — widest compatibility)
+  // Teams MessageCard (widest compatibility). Keep text ASCII (see note above).
   const body = {
     "@type":      "MessageCard",
     "@context":   "https://schema.org/extensions",
@@ -32,7 +21,7 @@ export const notifyTeams = async ({ stationId, status, user, duration, message }
     themeColor:   status === 'Free' ? '10b981' : status === 'Occupied' ? 'ef4444' : '3b82f6',
     sections: [
       {
-        activityTitle:    `${emoji} EV Charging — ${status}`,
+        activityTitle:    `EV Charging - ${status}`,
         activitySubtitle: stationId,
         facts: [
           { name: 'User',     value: user },
@@ -50,9 +39,9 @@ export const notifyTeams = async ({ stationId, status, user, duration, message }
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!res.ok) console.warn('⚠️ Teams webhook failed:', res.status, await res.text());
+    if (!res.ok) console.warn('Teams webhook failed:', res.status, await res.text());
   } catch (err) {
-    console.error('❌ Teams notification error:', err);
+    console.error('Teams notification error:', err);
   }
 };
 
@@ -88,6 +77,6 @@ export const sendTeamsDM = async ({ db, userName, title, message }) => {
       body: JSON.stringify({ email, title, message }),
     });
   } catch (err) {
-    console.error('❌ Teams DM error:', err);
+    console.error('Teams DM error:', err);
   }
 };
