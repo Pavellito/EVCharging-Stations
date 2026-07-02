@@ -21,7 +21,7 @@ exports.handler = async (event) => {
 
     const res = await fetch(webhookUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({ email, title: title || "EV Charging", message }),
     });
 
