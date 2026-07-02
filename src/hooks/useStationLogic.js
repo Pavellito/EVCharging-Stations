@@ -54,7 +54,7 @@ export const useStationLogic = (station, user) => {
       // A. Coming Soon — 5 min warning to next person in queue
       if (remainingSec <= 300 && remainingSec > 0 && waitingList.length > 0 && !station.comingSoonNotified) {
         const nextUser = waitingList[0];
-        const msg      = `⚡ Station ${station.name} frees up in ~5 minutes. You're next, ${nextUser.name}!`;
+        const msg      = `Station ${station.name} frees up in ~5 minutes. You're next, ${nextUser.name}!`;
 
         notifyTeams({ stationId: station.id, status: "ComingSoon", user: nextUser.name, duration: 0, message: msg });
         sendPushToUser({ db, userName: nextUser.name, title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
@@ -108,12 +108,12 @@ export const useStationLogic = (station, user) => {
               if (nextLevel === 1) {
                 notifyTeams({ stationId: station.id, status: "Overdue",
                   user: station.user || userName, duration: expectedDuration,
-                  message: `⏰ ${station.user} — your charging session at ${station.name} ended 10+ min ago. Please move your car.` });
+                  message: `${station.user} - your charging session at ${station.name} ended 10+ min ago. Please move your car.` });
               } else if (nextLevel === 2) {
                 const ccList = waiterNames.length ? ` (Waiting: ${waiterNames.join(", ")})` : "";
                 notifyTeams({ stationId: station.id, status: "Overdue",
                   user: station.user || userName, duration: expectedDuration,
-                  message: `⚠️ ${station.user} — 20+ min overdue at ${station.name}. Please release the cable.${ccList}` });
+                  message: `${station.user} - 20+ min overdue at ${station.name}. Please release the cable.${ccList}` });
                 waiterNames.forEach((name) => {
                   sendTeamsDM({ db, userName: name, title: "Station blocked ⚠️",
                     message: `${station.name} is occupied past its slot by ${station.user}. We've escalated — hang tight.` });
@@ -121,7 +121,7 @@ export const useStationLogic = (station, user) => {
               } else if (nextLevel === 3) {
                 notifyTeams({ stationId: station.id, status: "Overdue",
                   user: station.user || userName, duration: expectedDuration,
-                  message: `🚨 URGENT: ${station.name} is 30+ min overdue. ${station.user}, please move your car immediately.` });
+                  message: `URGENT: ${station.name} is 30+ min overdue. ${station.user}, please move your car immediately.` });
               }
             }
           } catch (e) {
@@ -208,7 +208,7 @@ export const useStationLogic = (station, user) => {
         // Notify the newly promoted user
         if (result.promoted?.name) {
           notifyTeams({ stationId: station.id, status: "NextUp", user: result.promoted.name, duration: 0,
-            message: `🔔 ${result.promoted.name}, it's your turn at ${station.name}! Confirm within 5 min.` });
+            message: `${result.promoted.name}, it's your turn at ${station.name}! Confirm within 5 min.` });
           sendPushToUser({ db, userName: result.promoted.name,
             title: "It's Your Turn! 🔔",
             body: `${station.name} is free. Confirm within 5 minutes.` });
@@ -346,7 +346,7 @@ export const useStationLogic = (station, user) => {
       setWaitingList(updated);
 
       notifyTeams({ stationId: station.id, status: "NextUp", user: nextUp.name, duration: 0,
-        message: `🔔 ${nextUp.name}, it's your turn at ${station.name}! You have 5 min to confirm.` });
+        message: `${nextUp.name}, it's your turn at ${station.name}! You have 5 min to confirm.` });
       sendPushToUser({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
         body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
       sendTeamsDM({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
@@ -368,7 +368,7 @@ export const useStationLogic = (station, user) => {
     setBooking(bookingInfo);
     setStatus("Booking");
     notifyTeams({ stationId: station.id, status: "BookingConfirmed", user: userName,
-      message: `📅 ${userName} booked ${station.name} for ${date.toLocaleString()}` });
+      message: `${userName} booked ${station.name} for ${date.toLocaleString()}` });
   };
 
   // ── Scheduled bookings (multi-slot, conflict-checked) ────────────────────
@@ -404,7 +404,7 @@ export const useStationLogic = (station, user) => {
 
       if (result.ok) {
         notifyTeams({ stationId: station.id, status: "BookingScheduled", user: userName,
-          message: `📅 ${userName} scheduled ${station.name} ${new Date(start).toLocaleString()} → ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` });
+          message: `${userName} scheduled ${station.name} ${new Date(start).toLocaleString()} -> ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` });
       } else {
         alert(result.reason || "Could not book.");
       }
@@ -483,7 +483,7 @@ export const useStationLogic = (station, user) => {
     });
     setExpectedDuration(newDuration);
     notifyTeams({ stationId: station.id, status: "Occupied", user: userName, duration: newDuration,
-      message: `⏱️ ${userName} extended ${station.name} by ${extra} min (new total ${newDuration} min).` });
+      message: `${userName} extended ${station.name} by ${extra} min (new total ${newDuration} min).` });
   };
 
   const handleSetEta = async (etaMinutes) => {
@@ -496,7 +496,7 @@ export const useStationLogic = (station, user) => {
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
     notifyTeams({ stationId: station.id, status: "Waiting", user: userName, duration: 0,
-      message: `🚶 ${userName} is on the way to ${station.name} — ETA ${m} min.` });
+      message: `${userName} is on the way to ${station.name} - ETA ${m} min.` });
   };
 
   const handleClearEta = async () => {
@@ -511,7 +511,7 @@ export const useStationLogic = (station, user) => {
     if (status !== "Occupied" || station.user !== userName) return;
     setLastOverdueAt(Date.now() + minutes * 60_000 - 300_000);
     notifyTeams({ stationId: station.id, status: "Occupied", user: userName,
-      message: `🤫 ${userName} snoozed reminder at ${station.name} for ${minutes} min.` });
+      message: `${userName} snoozed reminder at ${station.name} for ${minutes} min.` });
   };
 
   const handleConfirmTurn = async () => {
@@ -522,7 +522,7 @@ export const useStationLogic = (station, user) => {
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
     notifyTeams({ stationId: station.id, status: "ConfirmedTurn", user: userName, duration: 0,
-      message: `✅ ${userName} confirmed their turn at ${station.name}.` });
+      message: `${userName} confirmed their turn at ${station.name}.` });
   };
 
   const toggleAudio = (val) => {
@@ -542,3 +542,4 @@ export const useStationLogic = (station, user) => {
     toggleAudio,
   };
 };
+
