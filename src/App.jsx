@@ -17,6 +17,7 @@ import { OverdueBanner }    from "./components/OverdueBanner";
 import { MySession }        from "./components/MySession";
 import { YourTurn }         from "./components/YourTurn";
 import { Inbox, InboxWithActions } from "./components/Inbox";
+import { Me }                from "./components/Me";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -31,6 +32,7 @@ const App = () => {
   const [tab,            setTab]            = useState(TABS.NOW);
   const [browsingAll,    setBrowsingAll]    = useState(false);
   const [showAdmin,      setShowAdmin]      = useState(false);
+  const [showProfile,    setShowProfile]    = useState(false);
   const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
   const [avgSessionMin,  setAvgSessionMin]  = useState(60); // rolling avg for wait predictions
@@ -346,32 +348,14 @@ const App = () => {
         })()}
 
         {tab === TABS.ME && (
-          <div className="flex flex-col gap-3 max-w-2xl">
-            <ProfileSettings isOpen inline user={user} onClose={() => setTab(TABS.NOW)} />
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setShowAnalytics(true)}
-                className="h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300
-                           text-sm font-bold text-slate-700 transition-colors active:translate-y-px"
-              >
-                {t("me.stats")}
-              </button>
-              <button
-                onClick={() => setLang(lang === "en" ? "he" : "en")}
-                className="h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300
-                           text-sm font-bold text-slate-700 transition-colors active:translate-y-px"
-              >
-                {lang === "en" ? "עברית" : "English"}
-              </button>
-            </div>
-            <button
-              onClick={() => setShowAdmin(true)}
-              className="h-12 rounded-xl bg-white border border-slate-200 hover:border-red-200
-                         text-sm font-bold text-red-600 transition-colors active:translate-y-px"
-            >
-              {t("me.admin")}
-            </button>
-          </div>
+          <Me
+            user={user}
+            lang={lang}
+            setLang={setLang}
+            onOpenProfile={() => setShowProfile(true)}
+            onOpenStats={() => setShowAnalytics(true)}
+            onOpenAdmin={() => setShowAdmin(true)}
+          />
         )}
 
         {tab === TABS.NOW && myStation && !browsingAll && (
@@ -417,9 +401,15 @@ const App = () => {
         onClose={() => setShowAnalytics(false)}
         user={user}
       />
-      {/* Map, notifications and profile are now tab content, not overlays —
-          see the Chargers / Inbox / Me branches above. Admin and Stats stay
-          modal for now; the handoff folds them into Me in a later step. */}
+      {/* Map and notifications are now tab content, not overlays — see the
+          Chargers / Inbox branches above. Profile, stats and admin are reached
+          from Me and stay modal: the profile form is long, and both stats and
+          admin are trips away from the tab you were on, not part of it. */}
+      <ProfileSettings
+        isOpen={showProfile}
+        onClose={() => setShowProfile(false)}
+        user={user}
+      />
       <AdminPanel isOpen={showAdmin} onClose={() => setShowAdmin(false)} />
       <InstallPrompt />
       <OnboardingTour enabled={!!user?.name && !showForm} />

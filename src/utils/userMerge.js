@@ -32,7 +32,7 @@ export async function mergeUsers(sourceName, targetName) {
     const src = srcUserSnap.data();
     const tgt = tgtUserSnap.exists() ? tgtUserSnap.data() : {};
     const fill = {};
-    for (const k of ["email", "carBrand", "carModel", "carColor", "avatarEmoji", "avatarColor", "quietHours", "dailyDigest"]) {
+    for (const k of ["email", "carBrand", "carModel", "carColor", "avatarEmoji", "avatarColor", "quietHours", "dailyDigest", "teamsDm"]) {
       if ((tgt[k] === undefined || tgt[k] === "" || tgt[k] === null) && src[k] !== undefined && src[k] !== "" && src[k] !== null) {
         fill[k] = src[k];
       }

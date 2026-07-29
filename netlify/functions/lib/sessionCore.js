@@ -186,6 +186,10 @@ async function writeInboxItem(userName, type, title, body) {
  *   dm     — only for things that block someone else.
  * Quiet hours suppress push and DM but never the inbox, so nothing is lost,
  * it just waits until morning.
+ *
+ * The DM channel is default-ON and opted out of with teamsDm:false, matching
+ * digestCore's dailyDigest. The Me screen offers that switch, so it has to gate
+ * something here or it would be a control that does nothing.
  */
 async function deliver({ userName, type, title, body, push = false, dm = false }) {
   if (!userName) return;
@@ -199,7 +203,7 @@ async function deliver({ userName, type, title, body, push = false, dm = false }
 
   const jobs = [];
   if (push) jobs.push(sendPush(userName, title, body, type));
-  if (dm && user?.email) jobs.push(sendTeamsDM(user.email, title, body));
+  if (dm && user?.email && user.teamsDm !== false) jobs.push(sendTeamsDM(user.email, title, body));
   await Promise.all(jobs);
 }
 

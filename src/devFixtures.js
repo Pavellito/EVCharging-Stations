@@ -38,6 +38,25 @@ export const demoNotifications = () => {
   ];
 };
 
+/**
+ * The signed-in user's own doc. Me reads users/<name> for the avatar, email and
+ * channel switches; in demo mode that read never resolves, which would leave
+ * every row in its loading state and the screen unverifiable.
+ *
+ * Deliberately has an email and quiet hours on, so the Teams row is live rather
+ * than disabled and the quiet-hours pill shows a range instead of "Off".
+ */
+export const demoProfile = () => ({
+  email: "dudi@example.com",
+  avatarEmoji: "🚗",
+  avatarColor: "#3b82f6",
+  carBrand: "Tesla",
+  carModel: "Model 3",
+  quietHours: { enabled: true, start: "22:00", end: "07:00" },
+  dailyDigest: true,
+  teamsDm: true,
+});
+
 export const demoStations = () => {
   const now = Date.now();
   return [

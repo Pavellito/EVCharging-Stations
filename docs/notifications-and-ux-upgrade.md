@@ -53,7 +53,7 @@ The client fired all four channels for every event. Now:
 |---|---|
 | Inbox | Always — passive, nothing buzzes |
 | Push | Only when the user must act |
-| Teams DM | Only when someone is blocking someone else |
+| Teams DM | Only when someone is blocking someone else, and only if the user has an email and has not set `teamsDm:false` |
 | Teams channel | Only escalation tiers 1–3 |
 
 Quiet hours suppress push and DM but never the inbox, so nothing is lost — it
