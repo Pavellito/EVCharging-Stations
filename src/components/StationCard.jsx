@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { doc, getDoc } from "firebase/firestore";
@@ -517,8 +518,14 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
           </div>
         </div>
 
-        {/* Modals */}
-        {showStartPicker && (
+        {/* Modals.
+            Portalled to document.body, and they have to be: .card-3d applies a
+            transform, which makes the card the containing block for any
+            position:fixed descendant. Rendered in place, the duration picker was
+            not a full-screen modal at all — it was a panel the size of the card,
+            clipped by its overflow-hidden, with the title cut off and Start
+            unreachable. So "Start charging" appeared to do nothing. */}
+        {showStartPicker && createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
               <h3 className="text-lg font-bold text-slate-800 mb-1">{t("dur.title")}</h3>
@@ -571,10 +578,11 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
-        {showBooking && (
+        {showBooking && createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
             <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">
               <h3 className="text-lg font-bold text-slate-800 mb-1">{t("book.title")}</h3>
@@ -652,7 +660,8 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </GlassCard>
       </div>
