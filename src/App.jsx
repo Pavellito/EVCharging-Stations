@@ -5,7 +5,6 @@ import { isDemoMode, demoStations, demoNotifications } from "./devFixtures";
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
-import { AnalyticsModal }   from "./components/AnalyticsModal";
 import { MapModal }         from "./components/MapModal";
 import { ProfileSettings }  from "./components/ProfileSettings";
 import { AdminPanel }       from "./components/AdminPanel";
@@ -19,6 +18,7 @@ import { YourTurn }         from "./components/YourTurn";
 import { Inbox, InboxWithActions } from "./components/Inbox";
 import { Me }                from "./components/Me";
 import { Home }              from "./components/Home";
+import { Stats }             from "./components/Stats";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -30,7 +30,9 @@ const App = () => {
   const [stations,       setStations]       = useState([]);
   const [user,           setUser]           = useState({ name: "" });
   const [showForm,       setShowForm]       = useState(false);
-  const [showAnalytics,  setShowAnalytics]  = useState(false);
+  // Stats is a screen reached from Me, not an overlay — same pattern as
+  // MySession owning Now. The old AnalyticsModal is gone.
+  const [showStats,      setShowStats]      = useState(false);
   const [tab,            setTab]            = useState(TABS.NOW);
   const [showAdmin,      setShowAdmin]      = useState(false);
   const [showProfile,    setShowProfile]    = useState(false);
@@ -385,13 +387,17 @@ const App = () => {
             : <Inbox {...inboxProps} />;
         })()}
 
-        {tab === TABS.ME && (
+        {tab === TABS.ME && showStats && (
+          <Stats user={user} onBack={() => setShowStats(false)} />
+        )}
+
+        {tab === TABS.ME && !showStats && (
           <Me
             user={user}
             lang={lang}
             setLang={setLang}
             onOpenProfile={() => setShowProfile(true)}
-            onOpenStats={() => setShowAnalytics(true)}
+            onOpenStats={() => setShowStats(true)}
             onOpenAdmin={() => setShowAdmin(true)}
           />
         )}
@@ -438,11 +444,6 @@ const App = () => {
       />
 
       {/* ── Modals & Overlays ────────────────────────────────────────────── */}
-      <AnalyticsModal
-        isOpen={showAnalytics}
-        onClose={() => setShowAnalytics(false)}
-        user={user}
-      />
       {/* Map and notifications are now tab content, not overlays — see the
           Chargers / Inbox branches above. Profile, stats and admin are reached
           from Me and stay modal: the profile form is long, and both stats and

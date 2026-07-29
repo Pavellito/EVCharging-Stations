@@ -57,6 +57,53 @@ export const demoProfile = () => ({
   teamsDm: true,
 });
 
+/**
+ * Session history for Stats. The `sessions` collection is unreachable with demo
+ * credentials, so without this the screen only ever shows its empty state.
+ *
+ * Deliberately mixed: some sessions carry plannedMinutes/overrunMinutes and some
+ * do not, which is exactly the state of real data right after this release —
+ * so the "—" on the on-time tile and the excluded-sessions caption are both
+ * reachable. `me` runs slightly early on average, the rest of the team late.
+ */
+export const demoSessions = (userName = "Pavel") => {
+  const now = Date.now();
+  const DAY = 24 * 60 * 60 * 1000;
+  const at = (daysAgo, hour) => {
+    const d = new Date(now - daysAgo * DAY);
+    d.setHours(hour, 12, 0, 0);
+    return d.getTime();
+  };
+  const s = (name, daysAgo, hour, planned, overrun, station = "Station 2 - Level -1") => ({
+    userName: name, stationName: station, startedAt: at(daysAgo, hour),
+    endedAt: at(daysAgo, hour) + (planned + overrun) * 60_000,
+    durationMinutes: planned + overrun,
+    plannedMinutes: planned, overrunMinutes: overrun,
+  });
+  // Two of mine predate the plannedMinutes field.
+  const unscored = [
+    { userName, stationName: "Station 1 - Lobby", startedAt: at(9, 10),
+      endedAt: at(9, 10) + 95 * 60_000, durationMinutes: 95,
+      plannedMinutes: null, overrunMinutes: null },
+    { userName, stationName: "Station 1 - Lobby", startedAt: at(12, 16),
+      endedAt: at(12, 16) + 60 * 60_000, durationMinutes: 60,
+      plannedMinutes: null, overrunMinutes: null },
+  ];
+  const mine = [
+    s(userName, 1, 14, 120, -6), s(userName, 2, 14, 120, -12), s(userName, 4, 9, 60, 3),
+    s(userName, 5, 14, 120, -8), s(userName, 7, 15, 90, -2), s(userName, 8, 14, 120, -9),
+    s(userName, 11, 10, 60, -4), s(userName, 15, 14, 120, 14), s(userName, 18, 13, 90, -5),
+    s(userName, 22, 14, 120, -7), ...unscored,
+  ];
+  const others = [
+    s("Dudi", 1, 10, 120, 22), s("Dudi", 3, 14, 120, 31), s("Dudi", 6, 11, 60, 9),
+    s("Shadi", 2, 14, 120, 70), s("Shadi", 5, 15, 120, 18), s("Shadi", 9, 14, 90, 25),
+    s("Yaniv", 1, 9, 60, -3), s("Yaniv", 4, 10, 120, 6), s("Yaniv", 8, 16, 90, 11),
+    s("Emanuel", 2, 12, 120, 4), s("Emanuel", 7, 14, 120, 16), s("Emanuel", 13, 17, 60, 2),
+  ];
+  return { mine, all: [...mine, ...others] };
+};
+
 export const demoStations = () => {
   const now = Date.now();
   return [

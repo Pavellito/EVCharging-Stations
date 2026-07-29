@@ -166,6 +166,7 @@ export const useStationLogic = (station, user) => {
   const writeSession = async () => {
     if (!timestamp || !userName) return;
     const durationMinutes = Math.round((Date.now() - timestamp) / 60_000);
+    const planned = Number(expectedDuration) || null;
     await addDoc(collection(db, "sessions"), {
       userName,
       stationId:       station.id,
@@ -173,6 +174,12 @@ export const useStationLogic = (station, user) => {
       startedAt:       timestamp,
       endedAt:         Date.now(),
       durationMinutes: durationMinutes > 0 ? durationMinutes : 1,
+      // What they booked, and by how much they missed it — negative when they
+      // came back early. Without these two, "released on time" is not something
+      // the Stats screen can answer: a session record on its own says how long
+      // someone charged, never how long they said they would.
+      plannedMinutes:  planned,
+      overrunMinutes:  planned ? durationMinutes - planned : null,
     });
   };
 
