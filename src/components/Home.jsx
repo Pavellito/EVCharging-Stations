@@ -6,12 +6,17 @@ import { deliver } from "../utils/notify";
 import { haptic } from "../utils/haptics";
 import { useI18n } from "../i18n";
 import { QueueCard } from "./QueueCard";
-import { PushNudge } from "./PushNudge";
 import { StationRow } from "./StationRow";
 import { fasterAlternative, freeAtMs, myEtaMs, sessionEndMs } from "../utils/queue";
 
 const MIN = 60_000;
-const ROWS_ON_HOME = 3;
+/**
+ * How many charger rows Home shows. Three while the queue card is up, because the
+ * card is the answer and the list is context. With no queue card there is a
+ * screen and a half of empty space below three rows, so show the lot — every row
+ * hidden behind "3 more" is a reason to go and ask in the group instead.
+ */
+const ROWS_QUEUED = 3;
 
 /** Suppress a repeat "I'm 5 min away" for this long — one nudge is a courtesy. */
 const NUDGE_COOLDOWN_MIN = 10;
@@ -74,7 +79,7 @@ export const Home = ({ stations, user, avgSessionMin = 60, myPlace, onStartAt, o
     return 2;
   };
   const ordered = [...stations].sort((a, b) => rank(a) - rank(b));
-  const shown = ordered.slice(0, ROWS_ON_HOME);
+  const shown = myPlace ? ordered.slice(0, ROWS_QUEUED) : ordered;
   const hidden = ordered.length - shown.length;
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -185,10 +190,6 @@ export const Home = ({ stations, user, avgSessionMin = 60, myPlace, onStartAt, o
           </p>
         </div>
       )}
-
-      {/* Under the answer, above everything else: the one place where "you will
-          not hear when it is your turn" is obviously true. */}
-      <PushNudge context={myStation ? "queued" : "idle"} />
 
       {offer && (
         <section className="flex-shrink-0 bg-emerald-50 border border-emerald-200 rounded-2xl

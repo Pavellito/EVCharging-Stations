@@ -10,7 +10,7 @@ import { ProfileSettings }  from "./components/ProfileSettings";
 import { AdminPanel }       from "./components/AdminPanel";
 import { InstallPrompt }    from "./components/InstallPrompt";
 import { OnboardingTour }   from "./components/OnboardingTour";
-import PushDebug            from "./components/PushDebug";
+import ReachPrompt          from "./components/ReachPrompt";
 import { TabBar, TABS }     from "./components/TabBar";
 import { OverdueBanner }    from "./components/OverdueBanner";
 import { MySession }        from "./components/MySession";
@@ -38,7 +38,7 @@ const App = () => {
   const [showProfile,    setShowProfile]    = useState(false);
   const [autoStartId,    setAutoStartId]    = useState(null);
   const [broadcast,      setBroadcast]      = useState("");
-  const [formData,       setFormData]       = useState({ name: "" });
+  const [formData,       setFormData]       = useState({ name: "", email: "" });
   const [avgSessionMin,  setAvgSessionMin]  = useState(60); // rolling avg for wait predictions
 
   const refresh = async () => {
@@ -82,7 +82,17 @@ const App = () => {
     setUser(userData);
     localStorage.setItem("userCredentials", JSON.stringify(userData));
     setShowForm(false);
-    await setDoc(doc(db, "users", canonical), { name: canonical, joinedAt: Date.now(), dailyDigest: true }, { merge: true });
+
+    // The email is what makes a Teams DM possible, and a Teams DM is the only
+    // channel that reaches someone without asking the browser for permission
+    // first. Asked for here because it never was: every user document in prod
+    // carries a name and a joinedAt and nothing else, so the DM route — the one
+    // that competes with the WhatsApp group — was empty.
+    const email = (formData.email || "").trim();
+    await setDoc(doc(db, "users", canonical), {
+      name: canonical, joinedAt: Date.now(), dailyDigest: true,
+      ...(email ? { email } : {}),
+    }, { merge: true });
     toast.success(t("app.welcomeToast", { name: canonical }));
   };
 
@@ -110,6 +120,7 @@ const App = () => {
         ...prev,
         avatarEmoji: d.avatarEmoji || "",
         avatarColor: d.avatarColor || "",
+        email:       d.email || "",
       }));
     });
     return () => unsub();
@@ -274,6 +285,20 @@ const App = () => {
                 required
                 autoFocus
               />
+              {/* Not required: someone who just wants to plug in should not be
+                  held at a form. Home chases whoever skips it. */}
+              <div className="flex flex-col gap-1.5">
+                <input
+                  type="email"
+                  placeholder={t("app.yourEmail")}
+                  value={formData.email || ""}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className="bg-slate-50 border border-slate-300 text-slate-900 p-3 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none placeholder-slate-400"
+                />
+                <p className="text-[11px] font-medium text-slate-500 leading-relaxed px-1">
+                  {t("app.emailWhy")}
+                </p>
+              </div>
               <button
                 type="submit"
                 className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white px-4 py-3 rounded-xl font-bold shadow-lg transition-all hover:scale-[1.02] active:scale-95"
@@ -457,7 +482,7 @@ const App = () => {
       <AdminPanel isOpen={showAdmin} onClose={() => setShowAdmin(false)} />
       <InstallPrompt />
       <OnboardingTour enabled={!!user?.name && !showForm} />
-      <PushDebug user={user} />
+      <ReachPrompt user={user} />
     </div>
   );
 };

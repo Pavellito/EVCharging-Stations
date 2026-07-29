@@ -105,10 +105,12 @@ export const QueueCard = ({ station, myPlace, user, avgSessionMin, now, onNudge,
       </div>
 
       <div className="flex items-center">
-        {nodes.map((n, i) => (
-          <React.Fragment key={n.key}>
+        {/* key is destructured out rather than spread: React rejects a props
+            object that carries one, even set to undefined. */}
+        {nodes.map(({ key, ...node }, i) => (
+          <React.Fragment key={key}>
             {i > 0 && <Connector />}
-            <Node {...n} />
+            <Node {...node} />
           </React.Fragment>
         ))}
       </div>
