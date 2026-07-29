@@ -36,7 +36,9 @@ const started = buildTeamsCard({
 }, "https://EV Charging.example");
 eq("start says who and where", title(started), "Pavel Rabin started charging at Station27");
 eq("and leads with when it ends", lead(started), "Until 19:09");
-eq("start facts", facts(started), ["Until=19:09 (1h 30m)", "Waiting=nobody"]);
+eq("start facts add the length, they do not repeat the lead", facts(started),
+   ["Booked for=1h 30m", "Waiting=nobody"]);
+eq("no fact repeats the lead", facts(started).some((f) => f.includes(lead(started).replace("Until ", ""))), false);
 eq("nothing repeats the title", facts(started).some((f) => /Status=/.test(f)), false);
 eq("start is informational, not alarm red", style(started), "accent");
 eq("card carries a way in", action(started).url, "https://EV Charging.example");

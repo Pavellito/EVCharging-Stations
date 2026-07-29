@@ -86,7 +86,7 @@ const describe = (e) => {
         lead: `Until ${hhmm(e.endsAt)}`,
         severity: INFO,
         facts: [
-          { name: "Until", value: `${hhmm(e.endsAt)} (${fmtDuration(e.duration)})` },
+          { name: "Booked for", value: fmtDuration(e.duration) },
           waitingFact(e.waiting),
         ],
       };
@@ -121,7 +121,7 @@ const describe = (e) => {
         lead: `Now until ${hhmm(e.endsAt)}`,
         severity: WARN,
         facts: [
-          { name: "Now until", value: `${hhmm(e.endsAt)} (${fmtDuration(e.duration)} total)` },
+          { name: "Booked for", value: `${fmtDuration(e.duration)} in total` },
           waitingFact(e.waiting),
         ],
       };
