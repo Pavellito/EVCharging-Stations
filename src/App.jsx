@@ -13,6 +13,7 @@ import { AdminPanel }       from "./components/AdminPanel";
 import { InstallPrompt }    from "./components/InstallPrompt";
 import { OnboardingTour }   from "./components/OnboardingTour";
 import PushDebug            from "./components/PushDebug";
+import { TabBar, TABS }     from "./components/TabBar";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -24,9 +25,7 @@ const App = () => {
   const [user,           setUser]           = useState({ name: "" });
   const [showForm,       setShowForm]       = useState(false);
   const [showAnalytics,  setShowAnalytics]  = useState(false);
-  const [showMap,        setShowMap]        = useState(false);
-  const [showNotifs,     setShowNotifs]     = useState(false);
-  const [showProfile,    setShowProfile]    = useState(false);
+  const [tab,            setTab]            = useState(TABS.NOW);
   const [showAdmin,      setShowAdmin]      = useState(false);
   const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
@@ -186,6 +185,13 @@ const App = () => {
   }, [user?.name]);
 
   // ── Derived stats for header ─────────────────────────────────────────────
+  // Drives the red Now tab: the one state that must reach the user on any tab.
+  const hasMyOverdueSession = stations.some(
+    (s) => s.status === "Occupied" && s.user === user?.name &&
+           s.timestamp && s.duration &&
+           Date.now() - s.timestamp > s.duration * 60_000
+  );
+
   const freeCount     = stations.filter((s) => s.status === "Free").length;
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
 
@@ -232,99 +238,28 @@ const App = () => {
         </div>
       )}
 
-      {/* ── Header ───────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_3px_rgba(15,32,45,0.06)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Logo + title */}
-          <div className="flex items-center gap-3 min-w-0">
-            <img src="/logo.jpeg" alt="EV Charging" className="h-8 w-8 rounded-lg ring-1 ring-slate-200 flex-shrink-0" />
-            <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 to-sky-600 truncate">
-              EV Charging
-            </h1>
-          </div>
-
-          {/* Station pill counters */}
-          <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
-            <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
-              <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
-              {t("header.free", { n: freeCount })}
-            </span>
-            <span className="flex items-center gap-1 bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200">
-              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse" />
-              {t("header.inUse", { n: occupiedCount })}
-            </span>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center gap-2">
-            {/* Map */}
-            <button
-              onClick={() => setShowMap(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600 text-sm font-medium"
-              title="Parking Map"
-            >
-              <span>🗺️</span>
-              <span className="hidden sm:inline">{t("header.map")}</span>
-            </button>
-
-            {/* Stats */}
-            <button
-              onClick={() => setShowAnalytics(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600 text-sm font-medium"
-              title="My Stats"
-            >
-              <span>📊</span>
-              <span className="hidden sm:inline">{t("header.stats")}</span>
-            </button>
-
-            {/* Notification bell */}
-            <button
-              onClick={() => setShowNotifs((v) => !v)}
-              className="relative flex items-center justify-center w-9 h-9 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600"
-              title="Notifications"
-            >
-              🔔
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-blue-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </span>
-              )}
-            </button>
-
-            {/* Profile avatar */}
-            <button
-              onClick={() => setShowProfile(true)}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white/10 hover:ring-white/30 transition-all flex-shrink-0"
-              style={{
-                background: user?.avatarColor
-                  ? user.avatarColor
-                  : "linear-gradient(to bottom right, rgb(59 130 246), rgb(29 78 216))"
-              }}
-              title="Profile Settings"
-            >
-              {user?.avatarEmoji || (user?.name ? user.name.charAt(0).toUpperCase() : '?')}
-            </button>
-
-            <div className="w-px h-4 bg-white/10 mx-1" />
-
-            {/* Language toggle */}
-            <button
-              onClick={() => setLang(lang === "en" ? "he" : "en")}
-              className="text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
-              title={lang === "en" ? "Switch to Hebrew" : "Switch to English"}
-            >
-              {lang === "en" ? "עב" : "EN"}
-            </button>
-
-            {/* Admin */}
-            <button
-              onClick={() => setShowAdmin(true)}
-              className="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
-              title="Admin panel"
-            >
-              {t("header.admin")}
-            </button>
-          </div>
+      {/* ── Screen title row ─────────────────────────────────────────────────
+          The handoff drops the sticky header: no eight-control bar, each
+          screen owns its own title. Map and admin moved into Chargers and Me;
+          the bell, avatar, language toggle and counter pills are absorbed by
+          the tab bar and the Me screen. */}
+      <header className="relative z-30 px-4 sm:px-6 lg:px-8 pt-5 pb-1 max-w-7xl mx-auto w-full">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-slate-900">
+            {t(`screen.${tab}`)}
+          </h1>
+          {tab === TABS.NOW && (
+            <div className="flex items-center gap-2 text-xs font-bold">
+              <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                {t("header.free", { n: freeCount })}
+              </span>
+              <span className="flex items-center gap-1 bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200">
+                <span className="w-1.5 h-1.5 bg-sky-500 rounded-full" />
+                {t("header.inUse", { n: occupiedCount })}
+              </span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -353,9 +288,61 @@ const App = () => {
         </div>
       )}
 
-      {/* ── Station Grid ─────────────────────────────────────────────────── */}
-      <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 relative z-10">
-        {stations.length === 0 ? (
+      {/* ── Screens ──────────────────────────────────────────────────────────
+          pb-24 keeps content clear of the fixed 72px tab bar. Now still shows
+          the station grid; it becomes the queue-focused home (direction 1b)
+          in a later step. */}
+      {/* pb-* must come after the responsive p-* or lg:p-8 wins the cascade
+          and leaves only 32px — less than the 73px tab bar, so the last card
+          sits underneath it. Hence the explicit per-breakpoint bottom pad. */}
+      <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 !pb-28 relative z-10">
+        {tab === TABS.CHARGERS && (
+          <MapModal isOpen inline stations={stations} onClose={() => setTab(TABS.NOW)} />
+        )}
+
+        {tab === TABS.INBOX && (
+          <NotificationDrawer
+            isOpen
+            inline
+            notifications={notifications}
+            unreadCount={unreadCount}
+            onMarkAllRead={markAllRead}
+            onMarkRead={markRead}
+            onClose={() => setTab(TABS.NOW)}
+          />
+        )}
+
+        {tab === TABS.ME && (
+          <div className="flex flex-col gap-3 max-w-2xl">
+            <ProfileSettings isOpen inline user={user} onClose={() => setTab(TABS.NOW)} />
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => setShowAnalytics(true)}
+                className="h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300
+                           text-sm font-bold text-slate-700 transition-colors active:translate-y-px"
+              >
+                {t("me.stats")}
+              </button>
+              <button
+                onClick={() => setLang(lang === "en" ? "he" : "en")}
+                className="h-12 rounded-xl bg-white border border-slate-200 hover:border-slate-300
+                           text-sm font-bold text-slate-700 transition-colors active:translate-y-px"
+              >
+                {lang === "en" ? "עברית" : "English"}
+              </button>
+            </div>
+            <button
+              onClick={() => setShowAdmin(true)}
+              className="h-12 rounded-xl bg-white border border-slate-200 hover:border-red-200
+                         text-sm font-bold text-red-600 transition-colors active:translate-y-px"
+            >
+              {t("me.admin")}
+            </button>
+          </div>
+        )}
+
+        {tab === TABS.NOW && (
+        stations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 text-slate-500">
             <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
             <p className="text-sm font-medium">{t("header.loading")}</p>
@@ -369,8 +356,15 @@ const App = () => {
               <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
             ))}
           </div>
-        )}
+        ))}
       </main>
+
+      <TabBar
+        active={tab}
+        onChange={setTab}
+        unreadCount={unreadCount}
+        overdue={hasMyOverdueSession}
+      />
 
       {/* ── Modals & Overlays ────────────────────────────────────────────── */}
       <AnalyticsModal
@@ -378,24 +372,9 @@ const App = () => {
         onClose={() => setShowAnalytics(false)}
         user={user}
       />
-      <MapModal
-        isOpen={showMap}
-        onClose={() => setShowMap(false)}
-        stations={stations}
-      />
-      <NotificationDrawer
-        isOpen={showNotifs}
-        onClose={() => setShowNotifs(false)}
-        notifications={notifications}
-        unreadCount={unreadCount}
-        onMarkAllRead={markAllRead}
-        onMarkRead={markRead}
-      />
-      <ProfileSettings
-        isOpen={showProfile}
-        onClose={() => setShowProfile(false)}
-        user={user}
-      />
+      {/* Map, notifications and profile are now tab content, not overlays —
+          see the Chargers / Inbox / Me branches above. Admin and Stats stay
+          modal for now; the handoff folds them into Me in a later step. */}
       <AdminPanel isOpen={showAdmin} onClose={() => setShowAdmin(false)} />
       <InstallPrompt />
       <OnboardingTour enabled={!!user?.name && !showForm} />

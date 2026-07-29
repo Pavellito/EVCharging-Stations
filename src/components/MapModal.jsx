@@ -32,7 +32,7 @@ const StatusLegend = () => (
   </div>
 );
 
-export const MapModal = ({ isOpen, onClose, stations = [] }) => {
+export const MapModal = ({ isOpen, onClose, stations = [], inline = false }) => {
   if (!isOpen) return null;
 
   // Build lookup maps: normalised id → status & user
@@ -51,15 +51,26 @@ export const MapModal = ({ isOpen, onClose, stations = [] }) => {
     }
   });
 
+  // `inline` drops the fixed backdrop so the Chargers tab can render the map
+  // as page content rather than an overlay.
+  const Shell = inline
+    ? ({ children }) => <div className="w-full max-w-3xl">{children}</div>
+    : ({ children }) => (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="w-full max-w-3xl"
+          >
+            {children}
+          </motion.div>
+        </div>
+      );
+
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          className="w-full max-w-3xl"
-        >
+      <Shell>
           <GlassCard className="!bg-white/98 !p-0 overflow-hidden">
             {/* Header */}
             <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100">
@@ -146,8 +157,7 @@ export const MapModal = ({ isOpen, onClose, stations = [] }) => {
               <StatusLegend />
             </div>
           </GlassCard>
-        </motion.div>
-      </div>
+      </Shell>
     </AnimatePresence>
   );
 };

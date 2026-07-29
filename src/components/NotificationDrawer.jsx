@@ -41,14 +41,21 @@ const NotificationItem = ({ notification, onRead, dateLocale }) => {
   );
 };
 
-export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount, onMarkAllRead, onMarkRead }) => {
+export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount, onMarkAllRead, onMarkRead, inline = false }) => {
   const { t, lang } = useI18n();
   const dateLocale = lang === 'he' ? heLocale : undefined;
-  return (
-    <AnimatePresence>
-      {isOpen && (
+
+  // `inline` renders the panel as ordinary page content for the Inbox tab
+  // instead of a floating overlay. Same body, different chrome — so the tab
+  // and the legacy drawer cannot drift apart.
+  const Shell = inline
+    ? ({ children }) => (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden max-w-2xl">
+          {children}
+        </div>
+      )
+    : ({ children }) => (
         <>
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -56,8 +63,6 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
             onClick={onClose}
             className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
           />
-
-          {/* Panel */}
           <motion.div
             initial={{ opacity: 0, x: 20, y: -10 }}
             animate={{ opacity: 1, x: 0, y: 0 }}
@@ -65,6 +70,16 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className="fixed top-16 right-4 z-50 w-80 bg-white rounded-2xl shadow-2xl shadow-black/20 border border-slate-100 overflow-hidden"
           >
+            {children}
+          </motion.div>
+        </>
+      );
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <Shell>
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -98,7 +113,7 @@ export const NotificationDrawer = ({ isOpen, onClose, notifications, unreadCount
                 ))
               )}
             </div>
-          </motion.div>
+          </Shell>
         </>
       )}
     </AnimatePresence>
