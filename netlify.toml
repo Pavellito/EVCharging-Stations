@@ -16,6 +16,12 @@
 [functions.expire-bookings]
   schedule = "* * * * *"
 
+# "Coming soon" warnings + overdue reminders/escalation every minute.
+# Was a client-side setInterval; moved server-side so it fires once per event
+# instead of once per open browser, and still works when nobody has the app open.
+[functions.check-sessions]
+  schedule = "* * * * *"
+
 # Clean up stale FCM tokens every day at 3 AM UTC
 [functions.cleanup-tokens]
   schedule = "0 3 * * *"
