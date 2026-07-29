@@ -351,7 +351,10 @@ const App = () => {
             <p className="text-sm font-medium">{t("header.loading")}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          // items-start so a quiet card can actually be short. Under the
+          // default stretch, every card in a row inherits the tallest one's
+          // height and collapsing the quiet ones buys nothing.
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
             {stations.map((station) => (
               <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
             ))}

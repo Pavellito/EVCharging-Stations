@@ -144,6 +144,15 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
           status === "Booking" ? "bg-indigo-500 shadow-indigo-500/50" :
             isMaintenance ? "bg-slate-400" : "bg-slate-400";
 
+  // "Quiet" = free, nobody queued, nothing booked, working fine. The most
+  // common card in the office by far, and the one with the least to say — so
+  // it collapses instead of reserving a full card's worth of space to print
+  // "Available for immediate use" and "No one waiting" underneath a green
+  // FREE badge that already said both.
+  const isQuiet =
+    status === "Free" && !isMaintenance && waitingList.length === 0 &&
+    !nextBooking && !reservedForOther && !reservedForMe;
+
   // Z depth encodes priority: overdue nearest, out-of-service behind the plane.
   const depthClass =
     isMaintenance ? "depth-down" :
@@ -159,7 +168,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         onPointerLeave={tilt.onPointerLeave}
         className={`card-3d card-glow ${depthClass}`}
       >
-      <GlassCard className="card-spec flex flex-col h-full justify-between transition-shadow duration-500 hover:shadow-2xl hover:shadow-blue-500/20">
+      <GlassCard className={`card-spec flex flex-col h-full justify-between transition-shadow duration-500 hover:shadow-2xl hover:shadow-blue-500/20 ${isQuiet ? "!p-4" : ""}`}>
         {/* Audio Elements */}
         <audio id={`overdue-audio-${station.id}`} src="/sounds/release-reminder-friendly.mp3" preload="auto" />
         <audio id={`confirm-audio-${station.id}`} src="/sounds/confirm-reminder-gentle.mp3" preload="auto" />
@@ -185,7 +194,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col items-center justify-center py-6">
+        <div className={`flex-1 flex flex-col items-center justify-center ${isQuiet ? "py-3" : "py-6"}`}>
           {isOccupied ? (
             <div className="relative">
               {/* Overdue Check */}
@@ -283,13 +292,17 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 onClick={() => setShowStartPicker(true)}
                 className="group relative inline-flex items-center justify-center p-0.5 mb-2 mr-2 overflow-hidden text-sm font-medium text-white rounded-lg bg-gradient-to-br from-teal-400 to-lime-500 group-hover:from-teal-300 group-hover:to-lime-400 focus:ring-4 focus:outline-none focus:ring-lime-200 shadow-lg shadow-lime-500/30"
               >
-                <span className="relative px-8 py-4 transition-all ease-in duration-75 bg-slate-900 rounded-md group-hover:bg-opacity-0 font-bold text-lg">
+                <span className={`relative transition-all ease-in duration-75 bg-slate-900 rounded-md group-hover:bg-opacity-0 font-bold ${isQuiet ? "px-6 py-2.5 text-base" : "px-8 py-4 text-lg"}`}>
                   {reservedForMe ? t("card.startMyTurn") : t("card.startCharging")}
                 </span>
               </button>
-              <p className="text-xs text-slate-400 mt-2 font-medium">
-                {reservedForMe ? t("card.yourTurn") : t("card.available")}
-              </p>
+              {/* The green FREE badge already says "available". Printing it
+                  again under every button was three signals for one fact. */}
+              {!isQuiet && (
+                <p className="text-xs text-slate-400 mt-2 font-medium">
+                  {reservedForMe ? t("card.yourTurn") : t("card.available")}
+                </p>
+              )}
               {/* A station can be Free now and booked shortly. Without this you
                   could start a 4h session on a charger someone reserved for
                   40 minutes' time and only find out from the conflict. */}
@@ -310,9 +323,21 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {/* Footer / Actions */}
         <div className="mt-auto space-y-3 w-full">
 
+          {/* An empty queue on a free charger is worth one line, not a panel.
+              Collapses to a single link; the full panel returns the moment
+              there is actually something to show. */}
+          {isQuiet && (
+            <button
+              onClick={handleJoinWaitingList}
+              className="w-full text-[11px] font-bold uppercase tracking-wide text-slate-400 hover:text-blue-600 py-1 transition-colors"
+            >
+              {t("card.join")}
+            </button>
+          )}
+
           {/* Waitlist. Hidden while out of service - queueing for a charger
               nobody can use just strands people in a line that will not move. */}
-          {!isMaintenance && (
+          {!isMaintenance && !isQuiet && (
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
             <div className="flex justify-between items-center mb-2">
               <div className="flex items-center gap-2">
