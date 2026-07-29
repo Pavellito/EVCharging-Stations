@@ -21,7 +21,6 @@ export const useStationLogic = (station, user) => {
   const [elapsed,             setElapsed]             = useState(0);
   const [countdown,           setCountdown]           = useState(null);
   const [joinedDuration,      setJoinedDuration]      = useState(0);
-  const [lastOverdueAt,       setLastOverdueAt]       = useState(0);
   const [audioEnabled,        setAudioEnabled]        = useState(
     () => localStorage.getItem("audio") !== "false"
   );
@@ -42,97 +41,18 @@ export const useStationLogic = (station, user) => {
   }, [status, timestamp]);
 
   // ── 2. Smart notifications (Coming Soon + Time's Up) ─────────────────────
-  useEffect(() => {
-    if (status !== "Occupied" || !timestamp || !expectedDuration) return;
-
-    const id = setInterval(async () => {
-      const now            = Date.now();
-      const elapsedSec     = (now - timestamp) / 1000;
-      const totalSec       = expectedDuration * 60;
-      const remainingSec   = totalSec - elapsedSec;
-
-      // A. Coming Soon — 5 min warning to next person in queue
-      if (remainingSec <= 300 && remainingSec > 0 && waitingList.length > 0 && !station.comingSoonNotified) {
-        const nextUser = waitingList[0];
-        const msg      = `Station ${station.name} frees up in ~5 minutes. You're next, ${nextUser.name}!`;
-
-        notifyTeams({ stationId: station.id, status: "ComingSoon", user: nextUser.name, duration: 0, message: msg });
-        sendPushToUser({ db, userName: nextUser.name, title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
-        sendTeamsDM({ db, userName: nextUser.name, title: "Get Ready! ⚡", message: `${station.name} frees up in ~5 minutes. You're next!` });
-        writeInboxItem({ userName: nextUser.name, type: "coming-soon", title: "Get Ready! ⚡", body: `${station.name} frees up in 5 mins. You're next!` });
-        updateDoc(doc(db, "stations", station.id), { comingSoonNotified: true });
-      }
-
-      // B. Overdue — tiered escalation (DM → channel → channel+waitlist)
-      if (elapsedSec >= totalSec) {
-        const overdueMin = Math.floor((elapsedSec - totalSec) / 60);
-        // Tier thresholds (minutes overdue)
-        // 0  → personal DM/push reminder (every 5 min)
-        // 10 → Teams channel ping with @user
-        // 20 → Teams channel + waitlist members
-        // 30 → Final urgent channel ping
-        const currentLevel = station.escalationLevel || 0;
-        let nextLevel = currentLevel;
-        if (overdueMin >= 30) nextLevel = 3;
-        else if (overdueMin >= 20) nextLevel = 2;
-        else if (overdueMin >= 10) nextLevel = 1;
-
-        // Personal reminder every 5 min (unchanged)
-        if (now - lastOverdueAt > 300_000) {
-          sendPushToUser({ db, userName: station.user, title: "Time's Up! 🔌",
-            body: `Charging finished at ${station.name}. Please move your car.` });
-          sendTeamsDM({ db, userName: station.user, title: "Time's Up! 🔌",
-            message: `Charging finished at ${station.name}. Please move your car.` });
-          writeInboxItem({ userName: station.user, type: "time-up", title: "Time's Up! 🔌",
-            body: `Charging finished at ${station.name}. Please move your car.` });
-          setLastOverdueAt(now);
-        }
-
-        // Channel escalation — only when crossing into a new tier (deduped via Firestore)
-        if (nextLevel > currentLevel) {
-          try {
-            const ref = doc(db, "stations", station.id);
-            const claimed = await runTransaction(db, async (tx) => {
-              const snap = await tx.get(ref);
-              if (!snap.exists()) return false;
-              const stored = snap.data().escalationLevel || 0;
-              if (nextLevel <= stored) return false;
-              tx.update(ref, { escalationLevel: nextLevel });
-              return true;
-            });
-
-            if (claimed) {
-              const waiters = Array.isArray(station.waitingList) ? station.waitingList : [];
-              const waiterNames = waiters.map(w => w.name).filter(Boolean);
-
-              if (nextLevel === 1) {
-                notifyTeams({ stationId: station.id, status: "Overdue",
-                  user: station.user || userName, duration: expectedDuration,
-                  message: `${station.user} - your charging session at ${station.name} ended 10+ min ago. Please move your car.` });
-              } else if (nextLevel === 2) {
-                const ccList = waiterNames.length ? ` (Waiting: ${waiterNames.join(", ")})` : "";
-                notifyTeams({ stationId: station.id, status: "Overdue",
-                  user: station.user || userName, duration: expectedDuration,
-                  message: `${station.user} - 20+ min overdue at ${station.name}. Please release the cable.${ccList}` });
-                waiterNames.forEach((name) => {
-                  sendTeamsDM({ db, userName: name, title: "Station blocked ⚠️",
-                    message: `${station.name} is occupied past its slot by ${station.user}. We've escalated — hang tight.` });
-                });
-              } else if (nextLevel === 3) {
-                notifyTeams({ stationId: station.id, status: "Overdue",
-                  user: station.user || userName, duration: expectedDuration,
-                  message: `URGENT: ${station.name} is 30+ min overdue. ${station.user}, please move your car immediately.` });
-              }
-            }
-          } catch (e) {
-            console.warn("Escalation transaction failed:", e);
-          }
-        }
-      }
-    }, 1000);
-
-    return () => clearInterval(id);
-  }, [status, timestamp, expectedDuration, lastOverdueAt, station, userName, waitingList]);
+  // MOVED SERVER-SIDE: netlify/functions/check-sessions.js (every minute).
+  //
+  // This was a setInterval(1000) that ran once per station card in every open
+  // browser. The escalation tiers were transaction-guarded, but the personal
+  // overdue reminder was deduped by `lastOverdueAt` — React state, local to a
+  // single tab — so N open tabs sent N pushes, N Teams DMs and N inbox rows
+  // every five minutes. It also never fired when nobody had the app open,
+  // which is precisely when "please move your car" matters.
+  //
+  // The server version dedups on Firestore fields (comingSoonNotified,
+  // lastOverdueNotifiedAt, escalationLevel) inside transactions, so it fires
+  // once per event regardless of how many clients are watching.
 
   // ── 3. Waitlist confirmation countdown ────────────────────────────────────
   useEffect(() => {
@@ -509,7 +429,17 @@ export const useStationLogic = (station, user) => {
 
   const handleSnoozeOverdue = async (minutes = 5) => {
     if (status !== "Occupied" || station.user !== userName) return;
-    setLastOverdueAt(Date.now() + minutes * 60_000 - 300_000);
+
+    // Snooze has to be persisted now that the reminder fires server-side.
+    // check-sessions sends when (now - lastOverdueNotifiedAt) >= 5 min, so
+    // pushing the field forward to (now + minutes - 5min) makes the next
+    // reminder land exactly `minutes` from now. Setting local state here
+    // would do nothing at all — the server never sees it.
+    const REMINDER_INTERVAL_MS = 5 * 60_000;
+    await updateDoc(doc(db, "stations", station.id), {
+      lastOverdueNotifiedAt: Date.now() + minutes * 60_000 - REMINDER_INTERVAL_MS,
+    });
+
     notifyTeams({ stationId: station.id, status: "Occupied", user: userName,
       message: `${userName} snoozed reminder at ${station.name} for ${minutes} min.` });
   };
