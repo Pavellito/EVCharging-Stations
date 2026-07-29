@@ -78,7 +78,11 @@ export const demoStations = () => {
       userAvatarColor: "#3b82f6",
       timestamp: now - 45 * MIN,
       duration: 120,           // ends at now+75
-      waitingList: [],
+      // Sign in as Pavel to reach 1b's queued state *and* its suggestion card:
+      // his turn here is ~75 min out while Station 1 is free now, which is the
+      // "another charger frees earlier" branch. Also gives MySession someone to
+      // count in "people waiting after you".
+      waitingList: [{ name: "Pavel", joinedAt: now - 8 * MIN }],
       // Booked from now+100, so on MySession +15 is fine (ends now+90) while
       // +30 and +1h collide. Exercises the extend-conflict rule.
       bookings: [

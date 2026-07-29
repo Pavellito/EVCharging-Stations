@@ -18,9 +18,11 @@ import { MySession }        from "./components/MySession";
 import { YourTurn }         from "./components/YourTurn";
 import { Inbox, InboxWithActions } from "./components/Inbox";
 import { Me }                from "./components/Me";
+import { Home }              from "./components/Home";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
+import { useMyPlace }      from "./hooks/useMyPlace";
 import "./App.css";
 
 const App = () => {
@@ -30,7 +32,6 @@ const App = () => {
   const [showForm,       setShowForm]       = useState(false);
   const [showAnalytics,  setShowAnalytics]  = useState(false);
   const [tab,            setTab]            = useState(TABS.NOW);
-  const [browsingAll,    setBrowsingAll]    = useState(false);
   const [showAdmin,      setShowAdmin]      = useState(false);
   const [showProfile,    setShowProfile]    = useState(false);
   const [broadcast,      setBroadcast]      = useState("");
@@ -220,6 +221,10 @@ const App = () => {
   ) || null;
   const hasMyOverdueSession = !!myOverdueStation;
 
+  // Where the user sits in any queue, across all six stations, so the home
+  // screen renders one answer instead of six cards.
+  const myPlace = useMyPlace(stations, user?.name, avgSessionMin);
+
   const freeCount     = stations.filter((s) => s.status === "Free").length;
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
 
@@ -277,25 +282,19 @@ const App = () => {
           screen owns its own title. Map and admin moved into Chargers and Me;
           the bell, avatar, language toggle and counter pills are absorbed by
           the tab bar and the Me screen. */}
-      <header className="relative z-30 px-4 sm:px-6 lg:px-8 pt-5 pb-1 max-w-7xl mx-auto w-full">
-        <div className="flex items-center justify-between gap-4">
+      {/* Now is the exception: both of its screens carry their own heading —
+          Home's "Your turn ≈ 15:35" and MySession's station name — so the
+          generic title would be a second, weaker one above them. The free /
+          in-use pills go with it: the timeline's lanes already say which
+          chargers are busy, and two summaries of the same thing is the noise
+          this redesign exists to remove. */}
+      {tab !== TABS.NOW && (
+        <header className="relative z-30 px-4 sm:px-6 lg:px-8 pt-5 pb-1 max-w-7xl mx-auto w-full">
           <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-slate-900">
             {t(`screen.${tab}`)}
           </h1>
-          {tab === TABS.NOW && (
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                {t("header.free", { n: freeCount })}
-              </span>
-              <span className="flex items-center gap-1 bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200">
-                <span className="w-1.5 h-1.5 bg-sky-500 rounded-full" />
-                {t("header.inUse", { n: occupiedCount })}
-              </span>
-            </div>
-          )}
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* ── Pull-to-refresh indicator ────────────────────────────────────── */}
       {(pullDist > 0 || refreshing) && (
@@ -330,8 +329,28 @@ const App = () => {
           and leaves only 32px — less than the 73px tab bar, so the last card
           sits underneath it. Hence the explicit per-breakpoint bottom pad. */}
       <main className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 !pb-28 relative z-10">
+        {/* Chargers owns the full station list now that Now is the timeline —
+            the six cards keep every per-station control (start, join, book,
+            detail) that the home screen deliberately does not carry. */}
         {tab === TABS.CHARGERS && (
-          <MapModal isOpen inline stations={stations} onClose={() => setTab(TABS.NOW)} />
+          <div className="flex flex-col gap-5">
+            {stations.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-32 text-slate-500">
+                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
+                <p className="text-sm font-medium">{t("header.loading")}</p>
+              </div>
+            ) : (
+              // items-start so a quiet card can actually be short. Under the
+              // default stretch, every card in a row inherits the tallest one's
+              // height and collapsing the quiet ones buys nothing.
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
+                {stations.map((station) => (
+                  <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
+                ))}
+              </div>
+            )}
+            <MapModal isOpen inline stations={stations} onClose={() => setTab(TABS.NOW)} />
+          </div>
         )}
 
         {tab === TABS.INBOX && (() => {
@@ -358,11 +377,14 @@ const App = () => {
           />
         )}
 
-        {tab === TABS.NOW && myStation && !browsingAll && (
+        {/* Now: your own session if you have one, otherwise the 1b timeline.
+            "View all" goes to Chargers rather than swapping the grid in under
+            the same tab title, which is what browsingAll used to do. */}
+        {tab === TABS.NOW && myStation && (
           <div className="flex flex-col gap-3">
-            <MySession station={myStation} user={user} onBack={() => setBrowsingAll(true)} />
+            <MySession station={myStation} user={user} onBack={() => setTab(TABS.CHARGERS)} />
             <button
-              onClick={() => setBrowsingAll(true)}
+              onClick={() => setTab(TABS.CHARGERS)}
               className="self-start text-xs font-bold text-sky-600 hover:text-sky-700 px-1 py-2"
             >
               {t("session.viewAll")}
@@ -370,22 +392,22 @@ const App = () => {
           </div>
         )}
 
-        {tab === TABS.NOW && (!myStation || browsingAll) && (
-        stations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-32 text-slate-500">
-            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-sm font-medium">{t("header.loading")}</p>
-          </div>
-        ) : (
-          // items-start so a quiet card can actually be short. Under the
-          // default stretch, every card in a row inherits the tallest one's
-          // height and collapsing the quiet ones buys nothing.
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
-            {stations.map((station) => (
-              <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
-            ))}
-          </div>
-        ))}
+        {tab === TABS.NOW && !myStation && (
+          stations.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-32 text-slate-500">
+              <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
+              <p className="text-sm font-medium">{t("header.loading")}</p>
+            </div>
+          ) : (
+            <Home
+              stations={stations}
+              user={user}
+              avgSessionMin={avgSessionMin}
+              myPlace={myPlace}
+              onBook={() => setTab(TABS.CHARGERS)}
+            />
+          )
+        )}
       </main>
 
       <TabBar
