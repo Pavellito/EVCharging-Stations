@@ -1,13 +1,16 @@
 import { useState, useEffect } from "react";
 import { doc, updateDoc, addDoc, collection, getDoc, runTransaction } from "firebase/firestore";
+import { toast } from "sonner";
 import { db } from "../firebase";
 import { notifyTeams, sendTeamsDM } from "../utils/teams";
 import { sendPushToUser } from "../utils/push";
 import { haptic } from "../utils/haptics";
 import { writeInboxItem } from "../utils/inbox";
+import { useI18n } from "../i18n";
 
 export const useStationLogic = (station, user) => {
   const userName = user?.name || "";
+  const { t } = useI18n();
 
   // Firestore-backed station state (stays in sync via parent onSnapshot)
   const [status,           setStatus]           = useState(station.status);
@@ -177,7 +180,7 @@ export const useStationLogic = (station, user) => {
 
   const handleStatusChange = async (newStatus, presetDurationMinutes) => {
     if (newStatus === "Free" && station.user && station.user !== userName) {
-      alert("Only the person charging can mark this station as Free.");
+      toast.error(t("err.notYourSession"));
       return;
     }
 
@@ -185,26 +188,30 @@ export const useStationLogic = (station, user) => {
     if (newStatus === "Occupied") {
       const reservedFor = waitingList.find((e) => e.confirmed);
       if (reservedFor && reservedFor.name !== userName) {
-        alert(`Reserved for ${reservedFor.name}. Please join the waitlist.`);
+        toast.error(t("err.reservedFor", { name: reservedFor.name }));
         return;
       }
       const now = Date.now();
       const activeBooking = (bookings || []).find((b) => b.start <= now && b.end > now);
       if (activeBooking && activeBooking.user !== userName) {
-        alert(`Scheduled for ${activeBooking.user} until ${new Date(activeBooking.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`);
+        toast.error(t("err.scheduledFor", {
+          name: activeBooking.user,
+          time: new Date(activeBooking.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        }));
         return;
       }
     }
 
     let duration = 0;
     if (newStatus === "Occupied") {
-      if (Number.isFinite(presetDurationMinutes) && presetDurationMinutes > 0) {
-        duration = presetDurationMinutes;
-      } else {
-        const hours = prompt("Expected charging time in hours (e.g. 1.5):");
-        if (!hours || isNaN(hours)) return;
-        duration = parseFloat(hours) * 60;
+      // Callers always pass a duration — StationCard's picker sheet supplies it.
+      // Bail rather than guess if one ever doesn't; there used to be a prompt()
+      // fallback here, but it was unreachable from the UI.
+      if (!Number.isFinite(presetDurationMinutes) || presetDurationMinutes <= 0) {
+        toast.error(t("err.invalidTime"));
+        return;
       }
+      duration = presetDurationMinutes;
       // Remember user's last choice
       try { localStorage.setItem("lastChargeDuration", String(duration)); } catch {}
     }
@@ -293,14 +300,14 @@ export const useStationLogic = (station, user) => {
 
   // ── Scheduled bookings (multi-slot, conflict-checked) ────────────────────
   const handleScheduleBooking = async (startDate, durationMinutes) => {
-    if (!userName?.trim()) { alert("Please enter your name first."); return { ok: false }; }
+    if (!userName?.trim()) { toast.error(t("err.nameFirst")); return { ok: false }; }
     const start = startDate instanceof Date ? startDate.getTime() : Number(startDate);
     const dur   = Number(durationMinutes);
     if (!Number.isFinite(start) || !Number.isFinite(dur) || dur <= 0) {
-      alert("Invalid time or duration."); return { ok: false };
+      toast.error(t("err.invalidTime")); return { ok: false };
     }
-    if (start < Date.now() - 60_000) { alert("Pick a future time."); return { ok: false }; }
-    if (dur > 8 * 60) { alert("Max 8 hours per booking."); return { ok: false }; }
+    if (start < Date.now() - 60_000) { toast.error(t("err.futureTime")); return { ok: false }; }
+    if (dur > 8 * 60) { toast.error(t("err.maxBooking")); return { ok: false }; }
     const end = start + dur * 60_000;
 
     const ref = doc(db, "stations", station.id);
@@ -326,12 +333,12 @@ export const useStationLogic = (station, user) => {
         notifyTeams({ stationId: station.id, status: "BookingScheduled", user: userName,
           message: `${userName} scheduled ${station.name} ${new Date(start).toLocaleString()} -> ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` });
       } else {
-        alert(result.reason || "Could not book.");
+        toast.error(result.reason || t("err.bookFailed"));
       }
       return result;
     } catch (e) {
       console.warn("Schedule booking failed:", e);
-      alert("Could not book. Try again.");
+      toast.error(t("err.bookRetry"));
       return { ok: false };
     }
   };
@@ -351,17 +358,27 @@ export const useStationLogic = (station, user) => {
     } catch (e) { console.warn("Cancel scheduled failed:", e); }
   };
 
-  const handleCancelBooking = async () => {
-    if (!window.confirm("Cancel your booking?")) return; // legacy single-booking flow; UI confirm only
-    await updateDoc(doc(db, "stations", station.id), { booking: null, status: "Free" });
-    setBooking(null);
-    setStatus("Free");
-    notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
+  // Legacy single-booking flow. Confirmation is a sonner action toast rather
+  // than window.confirm — non-blocking, so this is fire-and-forget from the
+  // button's onClick instead of awaiting a modal result.
+  const handleCancelBooking = () => {
+    const doCancel = async () => {
+      await updateDoc(doc(db, "stations", station.id), { booking: null, status: "Free" });
+      setBooking(null);
+      setStatus("Free");
+      notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
+      toast.success(t("ok.bookingCancelled"));
+    };
+
+    toast(t("confirm.cancelBooking"), {
+      action: { label: t("confirm.yes"), onClick: () => { doCancel(); } },
+      cancel: { label: t("confirm.no"), onClick: () => {} },
+    });
   };
 
   const handleJoinWaitingList = async () => {
-    if (!userName?.trim()) return alert("Please enter your name first.");
-    if (waitingList.some((e) => e.name === userName)) return alert("You're already in the queue.");
+    if (!userName?.trim()) return toast.error(t("err.nameFirst"));
+    if (waitingList.some((e) => e.name === userName)) return toast.error(t("err.alreadyQueued"));
     let avatarEmoji = "";
     let avatarColor = "";
     try {
@@ -390,12 +407,12 @@ export const useStationLogic = (station, user) => {
     const extra = Number(addMinutes);
     if (!Number.isFinite(extra) || extra <= 0) return;
     if (status !== "Occupied" || station.user !== userName) {
-      alert("Only the active user can extend the session.");
+      toast.error(t("err.notActiveUser"));
       return;
     }
     const currentDuration = Number(expectedDuration) || 0;
     const newDuration = currentDuration + extra;
-    if (newDuration > 8 * 60) { alert("Max session length is 8 hours."); return; }
+    if (newDuration > 8 * 60) { toast.error(t("err.maxSession")); return; }
 
     await updateDoc(doc(db, "stations", station.id), {
       duration:          newDuration,
