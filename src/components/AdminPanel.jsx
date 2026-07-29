@@ -265,6 +265,29 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     }
   };
 
+  /**
+   * Post one card to the channel so the format can be checked against the real
+   * Power Automate flow. Worth a button: the payload shape is dictated by that
+   * flow, nothing in this repo can confirm it renders, and the first real proof
+   * would otherwise be an overdue escalation at 20 minutes past someone's slot.
+   */
+  const testChannelCard = async () => {
+    setBusy(true);
+    const posted = await notifyTeams({
+      event: "overdue",
+      user: "Test",
+      stationId: "test",
+      stationName: "Test charger - ignore",
+      endedAt: Date.now() - 12 * 60_000,
+      overdueMinutes: 12,
+      level: 1,
+      waiting: ["Someone", "Someone else"],
+    });
+    if (posted) toast.success(t("admin.cardTestSent"));
+    else toast.error(t("admin.cardTestFailed"));
+    setBusy(false);
+  };
+
   const sendDigestNow = async () => {
     setBusy(true);
     try {
@@ -393,7 +416,11 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                 </button>
 
                 <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
-                  <button onClick={sendDigestNow} disabled={busy}
+                  <button onClick={testChannelCard} disabled={busy}
+                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 rounded-lg text-xs font-bold">
+                  {t("admin.cardTest")}
+                </button>
+                <button onClick={sendDigestNow} disabled={busy}
                     className="w-full py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-lg font-bold text-sm flex items-center justify-center gap-2">
                     ☀️ {t("admin.sendDigestNow")}
                   </button>

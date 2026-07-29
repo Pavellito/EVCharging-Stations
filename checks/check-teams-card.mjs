@@ -15,8 +15,16 @@ const eq = (label, got, want) => {
   if (!ok) fails++;
   console.log(`${ok ? "ok  " : "FAIL"} ${label}: got ${JSON.stringify(got)}${ok ? "" : ` want ${JSON.stringify(want)}`}`);
 };
-const facts = (card) => card.sections[0].facts.map((f) => `${f.name}=${f.value}`);
-const title = (card) => card.sections[0].activityTitle;
+// Adaptive Card accessors. The card is wrapped in the Power Automate "Workflows"
+// envelope, so everything of interest is under attachments[0].content.
+const content = (card) => card.attachments[0].content;
+const blocks  = (card) => content(card).body;
+const title   = (card) => blocks(card)[0].items[0].text;
+const lead    = (card) => blocks(card).find((b) => b.size === "ExtraLarge")?.text;
+const style   = (card) => blocks(card)[0].style;
+const facts   = (card) => (blocks(card).find((b) => b.type === "FactSet")?.facts || [])
+  .map((f) => `${f.title}=${f.value}`);
+const action  = (card) => content(card).actions?.[0];
 
 eq("durations read as hours and minutes", [fmtDuration(45), fmtDuration(60), fmtDuration(90), fmtDuration(150)],
    ["45m", "1h", "1h 30m", "2h 30m"]);
@@ -26,12 +34,13 @@ const started = buildTeamsCard({
   event: "started", user: "Pavel Rabin", stationId: "Station27", stationName: "Station27",
   duration: 90, endsAt: at(19, 9), waiting: [],
 }, "https://EV Charging.example");
-eq("start says who, where and until when", title(started),
-   "Pavel Rabin started charging at Station27");
+eq("start says who and where", title(started), "Pavel Rabin started charging at Station27");
+eq("and leads with when it ends", lead(started), "Until 19:09");
 eq("start facts", facts(started), ["Until=19:09 (1h 30m)", "Waiting=nobody"]);
 eq("nothing repeats the title", facts(started).some((f) => /Status=/.test(f)), false);
-eq("start is sky, not alarm red", started.themeColor, "0284C7");
-eq("card carries a way in", started.potentialAction[0].targets[0].uri, "https://EV Charging.example");
+eq("start is informational, not alarm red", style(started), "accent");
+eq("card carries a way in", action(started).url, "https://EV Charging.example");
+eq("card asks Teams for full width", content(started).msteams.width, "Full");
 
 // ── release scores the session against what was booked ──────────────────────
 eq("early release", facts(buildTeamsCard({
@@ -40,21 +49,23 @@ eq("early release", facts(buildTeamsCard({
 eq("late release", facts(buildTeamsCard({
   event: "released", user: "Dudi", stationName: "Station26", duration: 60, usedMinutes: 75, waiting: [],
 }))[1], "Used=1h 15m of 1h booked (15m over)");
-eq("release is emerald", buildTeamsCard({ event: "released", stationName: "x" }).themeColor, "059669");
+eq("release reads as good news", style(buildTeamsCard({ event: "released", stationName: "x" })), "good");
 
 // ── the escalation ladder explains itself ───────────────────────────────────
 const tier1 = buildTeamsCard({
   event: "overdue", user: "Shadi", stationName: "Shadi Station",
   endedAt: at(13, 30), overdueMinutes: 12, level: 1, waiting: ["Emanuel", "Yaniv"],
 });
-eq("overdue title", title(tier1), "Shadi is 12m over at Shadi Station");
+eq("overdue title", title(tier1), "Shadi is over at Shadi Station");
 eq("overdue facts name who waits and what happens next", facts(tier1), [
   "Slot ended=13:30 (12m ago)",
   "Waiting=2 - Emanuel, Yaniv",
   "Asked to=unplug and move the car",
   "If nothing changes=At 20 min over, everyone waiting gets a direct message.",
 ]);
-eq("overdue is red", tier1.themeColor, "DC2626");
+eq("overdue demands attention", style(tier1), "attention");
+eq("overdue leads with the number, not the sentence", lead(tier1), "12m over");
+eq("the lead is coloured to match", blocks(tier1).find((b) => b.size === "ExtraLarge").color, "Attention");
 eq("last rung says it is the last", facts(buildTeamsCard({
   event: "overdue", user: "Shadi", stationName: "S", endedAt: at(13, 0), overdueMinutes: 31, level: 3, waiting: [],
 })).pop(), "If nothing changes=This is the last automatic message.");
@@ -66,7 +77,13 @@ eq("extend names the new end", title(buildTeamsCard({
 eq("booking", title(buildTeamsCard({
   event: "booked", user: "Yaniv", stationName: "Dudi Station", slot: "Thu 09:30", duration: 120,
 })), "Yaniv booked Dudi Station");
-eq("eta", facts(buildTeamsCard({ event: "onTheWay", user: "Yaniv", stationName: "X", etaMinutes: 5 })), ["ETA=5m"]);
+// The ETA is the whole point of that card, so it is the lead rather than a fact
+// buried under one.
+{
+  const eta = buildTeamsCard({ event: "onTheWay", user: "Yaniv", stationName: "X", etaMinutes: 5 });
+  eq("eta leads", lead(eta), "ETA 5m");
+  eq("eta needs no fact table", facts(eta), []);
+}
 
 // ── the ASCII fold, which Power Automate makes non-negotiable ────────────────
 eq("em dash becomes a hyphen", ascii("slot ended — move it"), "slot ended - move it");
@@ -90,7 +107,7 @@ const announce = buildTeamsCard({
 eq("announcement is just the message", title(announce),
    "EV Charging notifications are off for some of you - open Me and press Turn on.");
 eq("announcement carries no facts", facts(announce), []);
-eq("announcement still links in", announce.potentialAction[0].name, "Open EV Charging");
+eq("announcement still links in", action(announce).title, "Open EV Charging");
 
 console.log(fails ? `\n${fails} check(s) failed` : "\nall Teams card checks passed");
 process.exit(fails ? 1 : 0);

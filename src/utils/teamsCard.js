@@ -54,12 +54,13 @@ export const fmtDuration = (min) => {
   return h ? (m % 60 ? `${h}h ${m % 60}m` : `${h}h`) : `${m}m`;
 };
 
-const COLOR = {
-  free:     "059669",   // emerald - act
-  progress: "0284C7",   // sky - in progress
-  overdue:  "DC2626",   // red - you are blocking someone
-  booked:   "6366F1",   // indigo - booked
-};
+/**
+ * Adaptive Card severities, which is all the colour the format gives you: each
+ * one tints a container's background and can colour a TextBlock. They map onto
+ * the app's own palette by meaning, not by hex — "attention" is Teams' red, and
+ * red in this app means you are blocking someone.
+ */
+const GOOD = "good", WARN = "warning", BAD = "attention", INFO = "accent";
 
 const waitingFact = (names) => ({
   name: "Waiting",
@@ -82,7 +83,8 @@ const describe = (e) => {
     case "started":
       return {
         title: `${user} started charging at ${station}`,
-        color: COLOR.progress,
+        lead: `Until ${hhmm(e.endsAt)}`,
+        severity: INFO,
         facts: [
           { name: "Until", value: `${hhmm(e.endsAt)} (${fmtDuration(e.duration)})` },
           waitingFact(e.waiting),
@@ -103,7 +105,8 @@ const describe = (e) => {
               : `${fmtDuration(used)}, bang on`;
       return {
         title: `${station} is free again`,
-        color: COLOR.free,
+        lead: e.waiting?.length ? `${e.waiting[0]} is next` : "Free now",
+        severity: GOOD,
         facts: [
           { name: "Was", value: user },
           { name: "Used", value: against },
@@ -115,7 +118,8 @@ const describe = (e) => {
     case "extended":
       return {
         title: `${user} extended at ${station} by ${fmtDuration(e.addedMinutes)}`,
-        color: COLOR.progress,
+        lead: `Now until ${hhmm(e.endsAt)}`,
+        severity: WARN,
         facts: [
           { name: "Now until", value: `${hhmm(e.endsAt)} (${fmtDuration(e.duration)} total)` },
           waitingFact(e.waiting),
@@ -131,8 +135,9 @@ const describe = (e) => {
         3: "This is the last automatic message.",
       }[e.level] || "";
       return {
-        title: `${user} is ${fmtDuration(e.overdueMinutes)} over at ${station}`,
-        color: COLOR.overdue,
+        title: `${user} is over at ${station}`,
+        lead: `${fmtDuration(e.overdueMinutes)} over`,
+        severity: BAD,
         facts: [
           { name: "Slot ended", value: `${hhmm(e.endedAt)} (${fmtDuration(e.overdueMinutes)} ago)` },
           waitingFact(e.waiting),
@@ -145,7 +150,8 @@ const describe = (e) => {
     case "booked":
       return {
         title: `${user} booked ${station}`,
-        color: COLOR.booked,
+        lead: e.slot ? ascii(e.slot) : "",
+        severity: INFO,
         facts: [
           { name: "Slot", value: e.slot || "" },
           ...(e.duration ? [{ name: "Length", value: fmtDuration(e.duration) }] : []),
@@ -155,14 +161,15 @@ const describe = (e) => {
     case "bookingCancelled":
       return {
         title: `${user} cancelled a booking at ${station}`,
-        color: COLOR.booked,
+        severity: INFO,
         facts: e.slot ? [{ name: "Was", value: e.slot }] : [],
       };
 
     case "snoozed":
       return {
-        title: `${user} snoozed the reminder at ${station} for ${fmtDuration(e.snoozeMinutes)}`,
-        color: COLOR.overdue,
+        title: `${user} snoozed the reminder at ${station}`,
+        lead: `${fmtDuration(e.snoozeMinutes)} of quiet`,
+        severity: BAD,
         facts: [
           ...(e.endedAt ? [{ name: "Slot ended", value: hhmm(e.endedAt) }] : []),
           waitingFact(e.waiting),
@@ -172,59 +179,111 @@ const describe = (e) => {
     case "confirmedTurn":
       return {
         title: `${user} confirmed their turn at ${station}`,
-        color: COLOR.progress,
+        severity: GOOD,
         facts: [{ name: "Behind them", value: e.waiting?.length ? `${e.waiting.length}` : "nobody" }],
       };
 
     // An admin announcement. No facts: the message is the whole point, and a
     // fact table under a one-line notice reads like a form.
     case "announcement":
-      return { title: e.message || "EV Charging", color: COLOR.progress, facts: [] };
+      return { title: ascii(e.message) || "EV Charging", severity: INFO, facts: [] };
 
     case "onTheWay":
       return {
         title: `${user} is on the way to ${station}`,
-        color: COLOR.progress,
-        facts: [{ name: "ETA", value: fmtDuration(e.etaMinutes) }],
+        lead: `ETA ${fmtDuration(e.etaMinutes)}`,
+        severity: INFO,
+        facts: [],
       };
 
     default:
       return {
         title: e.message ? `${user} - ${station}` : `EV Charging - ${station}`,
-        color: COLOR.progress,
+        severity: INFO,
         facts: e.message ? [{ name: "Note", value: e.message }] : [],
       };
   }
 };
 
 /**
- * Build the MessageCard body. `appUrl` adds an "Open EV Charging" button — a
- * channel post about a charger is useless if acting on it means hunting for the
- * tab.
+ * Build the card.
+ *
+ * Adaptive Card rather than the old MessageCard, which supported one colour —
+ * the thin stripe along the top — and rendered every fact at the same size, so a
+ * post about a 40-minute overrun looked exactly like one about a booking.
+ *
+ * What the format actually gives you, and what is used here:
+ *   - a tinted header container (bleed to the card edges) carrying the severity,
+ *     the same tint-not-fill treatment the app uses on screen;
+ *   - three type sizes, so the title, the one number that matters and the detail
+ *     are not equals;
+ *   - a FactSet for the detail, which Teams aligns into columns for us;
+ *   - one action button.
+ *
+ * What it does not give you, at all: animation, transitions, CSS. An animated GIF
+ * in an Image element is the only thing in Teams that moves, and a work channel
+ * is the wrong place for it.
+ *
+ * The envelope is the shape the Power Automate "Workflows" webhook expects. Text
+ * is still folded to ASCII — the trigger mangles the rest on ingestion whatever
+ * the card format.
  */
 export const buildTeamsCard = (e, appUrl) => {
-  const { title, color, facts } = describe(e);
-  const clean = facts
-    .map((f) => ({ name: ascii(f.name), value: ascii(f.value) }))
+  const { title, lead, severity, facts } = describe(e);
+  const clean = (facts || [])
+    .map((f) => ({ title: ascii(f.name), value: ascii(f.value) }))
     .filter((f) => f.value);
 
-  return {
-    "@type": "MessageCard",
-    "@context": "https://schema.org/extensions",
-    summary: ascii(title),
-    themeColor: color,
-    sections: [{
-      activityTitle: ascii(title),
-      ...(e.note ? { activitySubtitle: ascii(e.note) } : {}),
-      facts: clean,
-      markdown: false,
-    }],
-    ...(appUrl ? {
-      potentialAction: [{
-        "@type": "OpenUri",
-        name: "Open EV Charging",
-        targets: [{ os: "default", uri: appUrl }],
+  const body = [
+    {
+      type: "Container",
+      style: severity,
+      bleed: true,
+      items: [{
+        type: "TextBlock",
+        text: ascii(title),
+        weight: "Bolder",
+        size: "Medium",
+        wrap: true,
       }],
-    } : {}),
+    },
+  ];
+
+  if (lead) {
+    body.push({
+      type: "TextBlock",
+      text: ascii(lead),
+      size: "ExtraLarge",
+      weight: "Bolder",
+      // Teams' own semantic colours; "accent" is its link blue, which reads as
+      // in-progress next to good and attention.
+      color: severity === "warning" ? "Warning" : severity === "attention" ? "Attention"
+           : severity === "good" ? "Good" : "Accent",
+      spacing: "Medium",
+      wrap: true,
+    });
+  }
+
+  if (clean.length) {
+    body.push({ type: "FactSet", facts: clean, spacing: lead ? "Small" : "Medium" });
+  }
+
+  return {
+    type: "message",
+    attachments: [{
+      contentType: "application/vnd.microsoft.card.adaptive",
+      contentUrl: null,
+      content: {
+        $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+        type: "AdaptiveCard",
+        version: "1.4",
+        // Full width or the card sits in a narrow column with the facts wrapping.
+        msteams: { width: "Full" },
+        body,
+        ...(appUrl ? {
+          actions: [{ type: "Action.OpenUrl", title: "Open EV Charging", url: appUrl }],
+        } : {}),
+      },
+    }],
   };
 };

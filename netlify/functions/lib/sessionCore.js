@@ -150,10 +150,14 @@ function fmtDuration(min) {
 /**
  * Post an escalation card to the Teams channel.
  *
+ * Adaptive Card in the Power Automate "Workflows" envelope, mirroring
+ * buildTeamsCard() in src/utils/teamsCard.js — keep the two in step. The client
+ * owns starts, releases, extends and bookings; this owns overdue.
+ *
  * The card names the rung of the ladder this is and what the next one does, so
  * the escalation is legible to the channel without anyone reading this file.
- * Mirrors buildTeamsCard() in src/utils/teamsCard.js — keep the two in step.
- * The client owns starts, releases, extends and bookings; this owns overdue.
+ * Text is folded to ASCII: the trigger mangles the rest on ingestion regardless
+ * of card format.
  */
 async function notifyTeamsChannel({ stationName, user, endedAt, overdueMin, level, waiting }) {
   // send-teams.js reads VITE_TEAMS_WEBHOOK_URL — the VITE_ prefix is a
@@ -164,8 +168,8 @@ async function notifyTeamsChannel({ stationName, user, endedAt, overdueMin, leve
 
   const appUrl = process.env.APP_URL || process.env.URL;   // Netlify sets URL
   const title = level >= 3
-    ? `URGENT: ${user} is ${fmtDuration(overdueMin)} over at ${stationName}`
-    : `${user} is ${fmtDuration(overdueMin)} over at ${stationName}`;
+    ? `URGENT: ${user} is over at ${stationName}`
+    : `${user} is over at ${stationName}`;
   const nextStep = {
     1: "At 20 min over, everyone waiting gets a direct message.",
     2: "At 30 min over this goes out again, marked urgent.",
@@ -173,31 +177,51 @@ async function notifyTeamsChannel({ stationName, user, endedAt, overdueMin, leve
   }[level] || "";
 
   const facts = [
-    { name: "Slot ended", value: `${hhmm(endedAt)} (${fmtDuration(overdueMin)} ago)` },
-    { name: "Waiting", value: waiting?.length ? `${waiting.length} - ${waiting.join(", ")}` : "nobody" },
-    { name: "Asked to", value: "unplug and move the car" },
-    ...(nextStep ? [{ name: "If nothing changes", value: nextStep }] : []),
-  ].map((f) => ({ name: ascii(f.name), value: ascii(f.value) })).filter((f) => f.value);
+    { title: "Slot ended", value: `${hhmm(endedAt)} (${fmtDuration(overdueMin)} ago)` },
+    { title: "Waiting", value: waiting?.length ? `${waiting.length} - ${waiting.join(", ")}` : "nobody" },
+    { title: "Asked to", value: "unplug and move the car" },
+    ...(nextStep ? [{ title: "If nothing changes", value: nextStep }] : []),
+  ].map((f) => ({ title: ascii(f.title), value: ascii(f.value) })).filter((f) => f.value);
 
   try {
     const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json; charset=utf-8" },
       body: JSON.stringify({
-        "@type":    "MessageCard",
-        "@context": "https://schema.org/extensions",
-        summary:    ascii(title),
-        themeColor: "DC2626",
-        sections: [{ activityTitle: ascii(title), facts, markdown: false }],
-        ...(appUrl ? {
-          potentialAction: [{
-            "@type": "OpenUri",
-            name: "Open EV Charging",
-            targets: [{ os: "default", uri: appUrl }],
-          }],
-        } : {}),
+        type: "message",
+        attachments: [{
+          contentType: "application/vnd.microsoft.card.adaptive",
+          contentUrl: null,
+          content: {
+            $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+            type: "AdaptiveCard",
+            version: "1.4",
+            msteams: { width: "Full" },
+            body: [
+              {
+                type: "Container",
+                style: "attention",
+                bleed: true,
+                items: [{
+                  type: "TextBlock", text: ascii(title),
+                  weight: "Bolder", size: "Medium", wrap: true,
+                }],
+              },
+              {
+                type: "TextBlock", text: ascii(`${fmtDuration(overdueMin)} over`),
+                size: "ExtraLarge", weight: "Bolder", color: "Attention",
+                spacing: "Medium", wrap: true,
+              },
+              { type: "FactSet", facts, spacing: "Small" },
+            ],
+            ...(appUrl ? {
+              actions: [{ type: "Action.OpenUrl", title: "Open EV Charging", url: appUrl }],
+            } : {}),
+          },
+        }],
       }),
     });
+    if (!res.ok) console.warn("Teams channel post rejected:", res.status, await res.text());
     return res.ok;
   } catch (e) {
     console.warn("Teams channel post failed:", e.message);
