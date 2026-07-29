@@ -130,13 +130,11 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
   // state of a working charger, so colouring it as an alarm meant the one card
   // that genuinely needed someone to act did not stand out from the ones that
   // were simply in use. Charging is now blue; red is spent only on overdue.
-  // -400 rather than -600: on a dark pane the darker shades lose contrast and
-  // stop reading as signal.
   const statusColor =
-    isOverdue ? "text-red-400" :
-      status === "Free" ? "text-emerald-400" :
-        status === "Occupied" ? "text-sky-400" :
-          status === "Booking" ? "text-indigo-400" :
+    isOverdue ? "text-red-600" :
+      status === "Free" ? "text-emerald-600" :
+        status === "Occupied" ? "text-sky-600" :
+          status === "Booking" ? "text-indigo-600" :
             isMaintenance ? "text-slate-500" : "text-slate-500";
 
   const statusDot =
@@ -178,7 +176,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {/* Header */}
         <div className="flex justify-between items-start mb-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-100 tracking-tight">{station.name}</h2>
+            <h2 className="text-xl font-bold text-slate-800 tracking-tight">{station.name}</h2>
             <div className="flex items-center gap-2 mt-1">
               <span className={`h-2.5 w-2.5 rounded-full ${statusDot} animate-pulse shadow-sm`}></span>
               <span className={`text-sm font-bold ${statusColor} uppercase tracking-wider`}>{t(`status.${status}`)}</span>
@@ -188,7 +186,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
           {/* Toggle Audio */}
           <button
             onClick={() => toggleAudio(!audioEnabled)}
-            className={`p-2 rounded-full transition-colors ${audioEnabled ? 'text-blue-400 bg-blue-500/20' : 'text-slate-300 hover:text-slate-500'}`}
+            className={`p-2 rounded-full transition-colors ${audioEnabled ? 'text-blue-400 bg-blue-500/20' : 'text-slate-600 hover:text-slate-500'}`}
             title="Toggle Notifications"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={audioEnabled ? "M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" : "M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"} /></svg>
@@ -206,13 +204,13 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                     <span className="text-4xl">⚠️</span>
                   </div>
                   <h3 className="text-red-500 font-black text-xl tracking-tighter uppercase animate-bounce">{t("card.releaseCable")}</h3>
-                  <p className="text-xs text-red-400 font-bold mt-1">{t("card.timeExceeded")}</p>
+                  <p className="text-xs text-red-600 font-bold mt-1">{t("card.timeExceeded")}</p>
                 </div>
               ) : (
                 <>
                   <div className="relative" style={{ width: 160, height: 160 }}>
                     <ProgressRing progress={progress} radius={80} stroke={6} color="text-red-500" />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-100">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-800">
                       <span className="text-3xl font-bold tabular-nums">{remainingText}</span>
                       <span className="text-xs text-slate-500 font-medium">{t("card.remaining")}</span>
                     </div>
@@ -222,7 +220,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
               {station.user && (
                 <div className="mt-4 flex flex-col items-center gap-1.5 mx-auto w-fit">
-                  <div className="flex items-center gap-2 text-sm text-slate-300 bg-slate-100 border border-white/10 px-3 py-1 rounded-full">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
                     {station.userAvatarEmoji || station.userAvatarColor ? (
                       <span
                         className="inline-flex w-5 h-5 rounded-full items-center justify-center text-[10px] font-bold text-white"
@@ -249,7 +247,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                             <span className="text-white font-bold text-[11px]">{brand.name.slice(0, 2).toUpperCase()}</span>
                           )}
                         </div>
-                        <span className="text-sm text-slate-300 font-semibold">
+                        <span className="text-sm text-slate-600 font-semibold">
                           {brand.name}{carModel ? ` ${carModel}` : ''}
                         </span>
                       </div>
@@ -265,7 +263,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="bg-blue-50 p-4 rounded-full inline-flex mb-4 text-blue-600 shadow-sm">
                 <IconCalendar className="w-8 h-8" />
               </div>
-              <div className="text-lg font-bold text-slate-100">Booked by {booking.user}</div>
+              <div className="text-lg font-bold text-slate-800">Booked by {booking.user}</div>
               <div className="text-sm text-slate-500 mt-1 font-medium">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
             </div>
           ) : isMaintenance ? (
@@ -275,7 +273,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
                 <IconWrench className="w-8 h-8" />
               </div>
-              <div className="text-lg font-bold text-slate-100">{t("card.outOfService")}</div>
+              <div className="text-lg font-bold text-slate-800">{t("card.outOfService")}</div>
               <div className="text-xs text-amber-600 font-semibold mt-1">{t("card.maintenanceNote")}</div>
             </div>
           ) : reservedForOther ? (
@@ -283,7 +281,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
                 <IconClock className="w-8 h-8" />
               </div>
-              <div className="text-lg font-bold text-slate-100">{t("card.reservedFor", { name: reservedHolder.name })}</div>
+              <div className="text-lg font-bold text-slate-800">{t("card.reservedFor", { name: reservedHolder.name })}</div>
               <div className="text-xs text-amber-600 font-semibold mt-1">
                 {reservedHolder.confirmed ? t("card.confirmed") : t("card.awaitingConfirm")}
               </div>
@@ -343,7 +341,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
           {/* Waitlist. Hidden while out of service - queueing for a charger
               nobody can use just strands people in a line that will not move. */}
           {!isMaintenance && !isQuiet && (
-          <div className="bg-white/[0.04] rounded-xl p-3 border border-white/10">
+          <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
             <div className="flex justify-between items-center mb-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">{t("card.waitlist")} ({waitingList.length})</span>
@@ -386,7 +384,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                         >
                           {u.avatarEmoji || u.name.charAt(0)}
                         </div>
-                        <span className="text-xs text-slate-300 font-medium truncate flex-1">{u.name}</span>
+                        <span className="text-xs text-slate-600 font-medium truncate flex-1">{u.name}</span>
                         {etaActive && (
                           <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
                             🚶 ETA {etaLeftMin}m
@@ -417,7 +415,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors ${
                         etaActive && me?.etaMinutes === m
                           ? "bg-emerald-600 text-white border-emerald-600"
-                          : "bg-white/[0.04] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                          : "bg-slate-50 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
                       }`}
                     >
                       {m}m
@@ -453,7 +451,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
             {isBookingStation && (
               <button
                 onClick={() => setShowBooking(true)}
-                className="col-span-1 relative flex items-center justify-center gap-2 py-2 px-3 bg-white/[0.04] border border-white/10 hover:bg-white/[0.04] hover:border-blue-300 text-slate-300 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
+                className="col-span-1 relative flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 border border-slate-200 hover:bg-slate-50 hover:border-blue-300 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all group/cal"
               >
                 <IconCalendar className="w-4 h-4 text-slate-500 group-hover/cal:text-blue-500 transition-colors" />
                 <span>{t("card.bookTime")}</span>
@@ -467,7 +465,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
             {/* Cancel Booking */}
             {status === 'Booking' && (
-              <button onClick={handleCancelBooking} className="col-span-1 py-2 px-3 bg-white/[0.04] border border-red-100 hover:bg-red-50 text-red-500 rounded-xl text-xs font-bold shadow-sm transition-all">
+              <button onClick={handleCancelBooking} className="col-span-1 py-2 px-3 bg-slate-50 border border-red-100 hover:bg-red-50 text-red-500 rounded-xl text-xs font-bold shadow-sm transition-all">
                 {t("card.cancel")}
               </button>
             )}
@@ -477,19 +475,19 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="col-span-2 flex gap-2">
                 <button
                   onClick={() => handleExtendSession(15)}
-                  className="flex-1 py-2 px-2 bg-white/[0.04] border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                  className="flex-1 py-2 px-2 bg-slate-50 border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
                   {t("card.extend15")}
                 </button>
                 <button
                   onClick={() => handleExtendSession(30)}
-                  className="flex-1 py-2 px-2 bg-white/[0.04] border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                  className="flex-1 py-2 px-2 bg-slate-50 border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
                   {t("card.extend30")}
                 </button>
                 <button
                   onClick={() => handleExtendSession(60)}
-                  className="flex-1 py-2 px-2 bg-white/[0.04] border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
+                  className="flex-1 py-2 px-2 bg-slate-50 border border-amber-200 hover:bg-amber-50 text-amber-700 rounded-xl text-xs font-bold shadow-sm transition-all"
                 >
                   {t("card.extend60")}
                 </button>
@@ -500,7 +498,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
             {isMyActiveSession && elapsed > expectedDuration * 60 && (
               <button
                 onClick={() => handleSnoozeOverdue(5)}
-                className="col-span-2 py-2 px-3 bg-white/[0.04] border border-white/10 hover:bg-white/[0.04] text-slate-300 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
+                className="col-span-2 py-2 px-3 bg-slate-50 border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5"
                 title="Suppress the next reminder for 5 minutes"
               >
                 {t("card.snooze")}
@@ -511,7 +509,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
             {isOccupied && (
               <button
                 onClick={() => { if (isMyActiveSession) setShowConfetti(true); handleStatusChange("Free"); }}
-                className="col-span-2 py-2 px-4 bg-white/[0.04] border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all"
+                className="col-span-2 py-2 px-4 bg-slate-50 border border-red-200 hover:bg-red-50 text-red-600 rounded-xl text-sm font-bold shadow-sm transition-all"
               >
                 {t("card.stopCharging")}
               </button>
@@ -522,8 +520,8 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {/* Modals */}
         {showStartPicker && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-[#0C121C] rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
-              <h3 className="text-lg font-bold text-slate-100 mb-1">{t("dur.title")}</h3>
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200">
+              <h3 className="text-lg font-bold text-slate-800 mb-1">{t("dur.title")}</h3>
               <p className="text-xs text-slate-500 mb-4">{station.name}</p>
 
               <div className="grid grid-cols-3 gap-2 mb-3">
@@ -534,7 +532,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                     onClick={() => { setPickerDuration(m); setCustomHours(""); }}
                     className={`py-3 rounded-xl text-sm font-bold border transition-all ${pickerDuration === m && !customHours
                       ? "bg-emerald-600 text-white border-emerald-600 shadow-md"
-                      : "bg-white/[0.04] text-slate-200 border-white/10 hover:border-emerald-300"}`}
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-300"}`}
                   >
                     {m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${(m / 60).toFixed(1)} h`}
                   </button>
@@ -550,13 +548,13 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 placeholder={t("dur.customPh")}
                 value={customHours}
                 onChange={(e) => setCustomHours(e.target.value)}
-                className="w-full p-2 border border-white/10 rounded-lg mb-5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full p-2 border border-slate-200 rounded-lg mb-5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
               />
 
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setShowStartPicker(false)}
-                  className="px-4 py-2 text-slate-300 hover:bg-white/[0.06] rounded-lg font-medium transition-colors"
+                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors"
                 >
                   {t("dur.cancel")}
                 </button>
@@ -578,19 +576,19 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
         {showBooking && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-[#0C121C] rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">
-              <h3 className="text-lg font-bold text-slate-100 mb-1">{t("book.title")}</h3>
+            <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md animate-in fade-in zoom-in duration-200">
+              <h3 className="text-lg font-bold text-slate-800 mb-1">{t("book.title")}</h3>
               <p className="text-xs text-slate-500 mb-4">{station.name}</p>
 
               {/* Existing upcoming bookings */}
               {upcomingBookings.length > 0 && (
-                <div className="mb-4 max-h-32 overflow-y-auto bg-white/[0.04] rounded-xl p-2 border border-white/10">
+                <div className="mb-4 max-h-32 overflow-y-auto bg-slate-50 rounded-xl p-2 border border-slate-200">
                   <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 px-1">{t("book.upcoming")}</div>
                   {upcomingBookings.map((b) => {
                     const isMine = b.user === user?.name;
                     return (
                       <div key={b.id} className="flex items-center justify-between text-xs py-1 px-1">
-                        <span className="text-slate-200">
+                        <span className="text-slate-700">
                           <span className="font-semibold">{b.user}</span>
                           <span className="text-slate-500"> · {new Date(b.start).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} → {new Date(b.end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                         </span>
@@ -608,7 +606,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 </div>
               )}
 
-              <label className="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wide">{t("book.startTime")}</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">{t("book.startTime")}</label>
               <DatePicker
                 selected={selectedDate}
                 onChange={(d) => setSelectedDate(d)}
@@ -617,10 +615,10 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                 timeIntervals={15}
                 minDate={new Date()}
                 dateFormat="MMMM d, yyyy h:mm aa"
-                className="w-full p-3 border border-white/10 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full p-3 border border-slate-200 rounded-xl mb-4 focus:ring-2 focus:ring-blue-500 outline-none"
               />
 
-              <label className="block text-xs font-bold text-slate-300 mb-1 uppercase tracking-wide">{t("book.duration")}</label>
+              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wide">{t("book.duration")}</label>
               <div className="grid grid-cols-5 gap-2 mb-6">
                 {[30, 60, 90, 120, 180].map((m) => (
                   <button
@@ -629,7 +627,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
                     onClick={() => setSelectedDuration(m)}
                     className={`py-2 rounded-lg text-xs font-bold border transition-all ${selectedDuration === m
                       ? "bg-blue-600 text-white border-blue-600 shadow-md"
-                      : "bg-white/[0.04] text-slate-300 border-white/10 hover:border-blue-300"}`}
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300"}`}
                   >
                     {m < 60 ? `${m}m` : `${m / 60}h`}
                   </button>
@@ -639,7 +637,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setShowBooking(false)}
-                  className="px-4 py-2 text-slate-300 hover:bg-white/[0.06] rounded-lg font-medium transition-colors"
+                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium transition-colors"
                 >
                   {t("book.close")}
                 </button>

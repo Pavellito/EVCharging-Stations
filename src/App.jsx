@@ -185,11 +185,16 @@ const App = () => {
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
 
   return (
-    <div className="min-h-screen bg-[#05080D] text-slate-200 font-sans selection:bg-emerald-400/30 relative overflow-x-hidden">
-      {/* Background */}
+    <div className="min-h-screen bg-[#F4F6F8] text-slate-800 font-sans selection:bg-emerald-400/30 relative overflow-x-hidden">
+      {/* Background.
+          The dark EV photo is gone. Cards need contrast to read as objects,
+          and dark cards on a dark photo had none — everything merged. This is
+          a quiet light ground with two soft colour washes so it is not a flat
+          grey slab, and the cards sit clearly on top of it. */}
       <div className="fixed inset-0 z-0 pointer-events-none">
-        <img src="/assets/final_ev_bg.jpg" className="w-full h-full object-cover opacity-90" alt="" />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-blue-950/30 mix-blend-multiply" />
+        <div className="absolute inset-0 bg-[#F4F6F8]" />
+        <div className="absolute -top-40 -left-32 w-[46rem] h-[46rem] rounded-full bg-emerald-300/25 blur-[130px]" />
+        <div className="absolute -bottom-52 -right-32 w-[42rem] h-[42rem] rounded-full bg-sky-300/25 blur-[130px]" />
       </div>
 
       {/* Sonner toasts */}
@@ -198,16 +203,16 @@ const App = () => {
       {/* ── Name Entry Modal ─────────────────────────────────────────────── */}
       {showForm && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50">
-          <div className="p-8 rounded-3xl shadow-2xl bg-slate-900/90 border border-white/10 w-96">
-            <h2 className="text-2xl font-bold mb-2 text-white text-center">{t("app.welcome")}</h2>
-            <p className="text-slate-400 text-sm text-center mb-6">{t("app.enterName")}</p>
+          <div className="p-8 rounded-3xl shadow-2xl bg-white border border-slate-200 w-96">
+            <h2 className="text-2xl font-bold mb-2 text-slate-900 text-center">{t("app.welcome")}</h2>
+            <p className="text-slate-500 text-sm text-center mb-6">{t("app.enterName")}</p>
             <form onSubmit={handleFormSubmit} className="flex flex-col gap-4">
               <input
                 type="text"
                 placeholder={t("app.yourName")}
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="bg-slate-800 border border-slate-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none placeholder-slate-500"
+                className="bg-slate-50 border border-slate-300 text-slate-900 p-3 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none placeholder-slate-400"
                 required
                 autoFocus
               />
@@ -223,24 +228,24 @@ const App = () => {
       )}
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-slate-900/80 backdrop-blur-md border-b border-white/5 shadow-lg">
+      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_3px_rgba(15,32,45,0.06)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Logo + title */}
           <div className="flex items-center gap-3 min-w-0">
-            <img src="/logo.jpeg" alt="EV Charging" className="h-8 w-8 rounded-lg ring-1 ring-white/10 flex-shrink-0" />
-            <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400 truncate">
+            <img src="/logo.jpeg" alt="EV Charging" className="h-8 w-8 rounded-lg ring-1 ring-slate-200 flex-shrink-0" />
+            <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 to-sky-600 truncate">
               EV Charging
             </h1>
           </div>
 
           {/* Station pill counters */}
           <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
-            <span className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded-full border border-emerald-500/20">
+            <span className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
               {t("header.free", { n: freeCount })}
             </span>
-            <span className="flex items-center gap-1 bg-red-500/10 text-red-400 px-2 py-1 rounded-full border border-red-500/20">
-              <span className="w-1.5 h-1.5 bg-red-400 rounded-full animate-pulse" />
+            <span className="flex items-center gap-1 bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full border border-sky-200">
+              <span className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse" />
               {t("header.inUse", { n: occupiedCount })}
             </span>
           </div>
@@ -250,7 +255,7 @@ const App = () => {
             {/* Map */}
             <button
               onClick={() => setShowMap(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-300 text-sm font-medium"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600 text-sm font-medium"
               title="Parking Map"
             >
               <span>🗺️</span>
@@ -260,7 +265,7 @@ const App = () => {
             {/* Stats */}
             <button
               onClick={() => setShowAnalytics(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-300 text-sm font-medium"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600 text-sm font-medium"
               title="My Stats"
             >
               <span>📊</span>
@@ -270,7 +275,7 @@ const App = () => {
             {/* Notification bell */}
             <button
               onClick={() => setShowNotifs((v) => !v)}
-              className="relative flex items-center justify-center w-9 h-9 bg-slate-800/50 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-300"
+              className="relative flex items-center justify-center w-9 h-9 bg-slate-100 hover:bg-slate-700/50 rounded-lg border border-slate-700/50 transition-all text-slate-600"
               title="Notifications"
             >
               🔔
@@ -300,7 +305,7 @@ const App = () => {
             {/* Language toggle */}
             <button
               onClick={() => setLang(lang === "en" ? "he" : "en")}
-              className="text-xs font-bold text-slate-300 hover:text-white px-2 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
+              className="text-xs font-bold text-slate-600 hover:text-slate-900 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors"
               title={lang === "en" ? "Switch to Hebrew" : "Switch to English"}
             >
               {lang === "en" ? "עב" : "EN"}
@@ -309,7 +314,7 @@ const App = () => {
             {/* Admin */}
             <button
               onClick={() => setShowAdmin(true)}
-              className="text-xs text-red-400 hover:text-red-300 font-medium px-2 py-1.5 rounded-lg hover:bg-red-500/10 transition-colors"
+              className="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
               title="Admin panel"
             >
               {t("header.admin")}
@@ -324,7 +329,7 @@ const App = () => {
           className="fixed top-16 left-0 right-0 z-30 flex items-center justify-center pointer-events-none transition-opacity"
           style={{ height: Math.min(pullDist, 80), opacity: Math.min(1, pullDist / pullThreshold) }}
         >
-          <div className="bg-slate-900/90 text-white rounded-full px-3 py-1.5 text-xs font-bold shadow-lg flex items-center gap-2">
+          <div className="bg-slate-900 text-white rounded-full px-3 py-1.5 text-xs font-bold shadow-lg flex items-center gap-2">
             <span
               className={refreshing ? "inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" : "inline-block"}
               style={!refreshing ? { transform: `rotate(${Math.min(180, (pullDist / pullThreshold) * 180)}deg)`, transition: "transform 0.1s" } : {}}
