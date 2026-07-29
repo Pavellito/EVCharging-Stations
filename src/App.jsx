@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { collection, onSnapshot, doc, setDoc, getDocs, getDoc, updateDoc, query, where, orderBy, limit } from "firebase/firestore";
-import { isDemoMode, demoStations } from "./devFixtures";
+import { isDemoMode, demoStations, demoNotifications } from "./devFixtures";
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
 import { AnalyticsModal }   from "./components/AnalyticsModal";
 import { MapModal }         from "./components/MapModal";
-import { NotificationDrawer } from "./components/NotificationDrawer";
 import { ProfileSettings }  from "./components/ProfileSettings";
 import { AdminPanel }       from "./components/AdminPanel";
 import { InstallPrompt }    from "./components/InstallPrompt";
@@ -17,6 +16,7 @@ import { TabBar, TABS }     from "./components/TabBar";
 import { OverdueBanner }    from "./components/OverdueBanner";
 import { MySession }        from "./components/MySession";
 import { YourTurn }         from "./components/YourTurn";
+import { Inbox, InboxWithActions } from "./components/Inbox";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -43,8 +43,13 @@ const App = () => {
   };
   const { distance: pullDist, refreshing, ready: pullReady, threshold: pullThreshold } = usePullToRefresh(refresh);
 
-  // In-app notifications
-  const { notifications, unreadCount, markAllRead, markRead } = useNotifications(user?.name);
+  // In-app notifications. In ?demo=1 the Firestore feed is unreachable, so
+  // fall back to fixtures — otherwise the Inbox is untestable.
+  const live = useNotifications(user?.name);
+  const demoNotifs = isDemoMode() ? demoNotifications() : null;
+  const notifications = demoNotifs ?? live.notifications;
+  const unreadCount   = demoNotifs ? demoNotifs.filter((n) => !n.readAt).length : live.unreadCount;
+  const { markAllRead, markRead } = live;
 
   // ── Bootstrap user from localStorage ────────────────────────────────────
   useEffect(() => {
@@ -327,17 +332,18 @@ const App = () => {
           <MapModal isOpen inline stations={stations} onClose={() => setTab(TABS.NOW)} />
         )}
 
-        {tab === TABS.INBOX && (
-          <NotificationDrawer
-            isOpen
-            inline
-            notifications={notifications}
-            unreadCount={unreadCount}
-            onMarkAllRead={markAllRead}
-            onMarkRead={markRead}
-            onClose={() => setTab(TABS.NOW)}
-          />
-        )}
+        {tab === TABS.INBOX && (() => {
+          const inboxProps = {
+            notifications, unreadCount,
+            onMarkAllRead: markAllRead,
+            onMarkRead: markRead,
+          };
+          // Only wire the release/snooze actions when there is a session they
+          // could actually act on.
+          return myOverdueStation
+            ? <InboxWithActions station={myOverdueStation} user={user} {...inboxProps} />
+            : <Inbox {...inboxProps} />;
+        })()}
 
         {tab === TABS.ME && (
           <div className="flex flex-col gap-3 max-w-2xl">

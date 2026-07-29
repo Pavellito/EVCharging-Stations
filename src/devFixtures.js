@@ -15,6 +15,29 @@ const MIN = 60_000;
 export const isDemoMode = () =>
   import.meta.env.DEV && new URLSearchParams(window.location.search).has("demo");
 
+/**
+ * Inbox fixtures. Spans two days and several types so the day grouping,
+ * per-type icon tints, unread dots and the inline overdue actions are all
+ * reachable in ?demo=1 — none of which is testable against an empty Firestore.
+ */
+export const demoNotifications = () => {
+  const now = Date.now();
+  const HOUR = 60 * MIN;
+  return [
+    { id: "n1", type: "time-up",           title: "Time's Up! 🔌", readAt: null,
+      body: "Charging finished at Station 3. Please move your car.", createdAt: now - 12 * MIN },
+    { id: "n2", type: "your-turn",         title: "It's Your Turn! 🔔", readAt: null,
+      body: "Station 3 is free. Confirm within 5 minutes.", createdAt: now - 40 * MIN },
+    { id: "n3", type: "coming-soon",       title: "Get Ready! ⚡", readAt: now - 2 * HOUR,
+      body: "Station 4 frees up in 5 mins. You're next!", createdAt: now - 3 * HOUR },
+    { id: "n4", type: "booking-confirmed", title: "Booking confirmed", readAt: now - 25 * HOUR,
+      body: "Station 5 is yours from 12:38.", createdAt: now - 26 * HOUR },
+    { id: "n5", type: "booking-expired",   title: "Slot Released ⌛", readAt: now - 27 * HOUR,
+      body: "Your turn at Station 2 expired. Re-join the waitlist if still needed.",
+      createdAt: now - 28 * HOUR },
+  ];
+};
+
 export const demoStations = () => {
   const now = Date.now();
   return [
