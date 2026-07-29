@@ -16,6 +16,7 @@ import PushDebug            from "./components/PushDebug";
 import { TabBar, TABS }     from "./components/TabBar";
 import { OverdueBanner }    from "./components/OverdueBanner";
 import { MySession }        from "./components/MySession";
+import { YourTurn }         from "./components/YourTurn";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -188,6 +189,16 @@ const App = () => {
   }, [user?.name]);
 
   // ── Derived stats for header ─────────────────────────────────────────────
+  // The station where it is currently this user's turn: they are first in
+  // line, have been notified, have not confirmed, and the 5-minute window has
+  // not run out. Same predicate the auto-expire transaction uses, so the
+  // screen cannot outlive the slot it is offering.
+  const myTurnStation = stations.find((s) => {
+    const head = Array.isArray(s.waitingList) ? s.waitingList[0] : null;
+    return head && head.name === user?.name && head.notifiedAt && !head.confirmed &&
+           Date.now() - head.notifiedAt < 300_000;
+  }) || null;
+
   // The signed-in user's own live session, overdue or not.
   const myStation = stations.find(
     (s) => s.status === "Occupied" && s.user === user?.name && s.timestamp
@@ -247,6 +258,8 @@ const App = () => {
           </div>
         </div>
       )}
+
+      {myTurnStation && <YourTurn station={myTurnStation} user={user} />}
 
       {myOverdueStation && (
         <OverdueBanner station={myOverdueStation} user={user} />
