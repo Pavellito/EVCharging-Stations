@@ -10,8 +10,9 @@
     "lint": "eslint src --ext .js,.jsx,.ts,.tsx --report-unused-disable-directives",
     "typecheck": "tsc --noEmit",
     "check:i18n": "node checks/check-i18n.mjs",
-    "check": "npm run check:i18n && npm run check:queue",
-    "check:queue": "node checks/check-queue.mjs"
+    "check": "npm run check:i18n && npm run check:queue && npm run check:teams",
+    "check:queue": "node checks/check-queue.mjs",
+    "check:teams": "node checks/check-teams-card.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.1.2",

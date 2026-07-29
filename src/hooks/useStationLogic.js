@@ -293,7 +293,26 @@ export const useStationLogic = (station, user) => {
     }
 
     await updateDoc(ref, payload);
-    notifyTeams({ stationId: station.id, status: newStatus, user: userName || "Admin", duration });
+
+    // The channel gets the event, not the row that changed. On release it also
+    // gets how the session went against what was booked — that is the number
+    // Stats scores people on, and a channel is where the habit forms.
+    const whoDid = userName || "Admin";
+    if (newStatus === "Occupied") {
+      notifyTeams({
+        event: "started", user: whoDid, stationId: station.id, stationName: station.name,
+        duration, endsAt: newTimestamp + duration * 60_000,
+        waiting: waitingList.map((e) => e.name).filter(Boolean),
+      });
+    } else if (newStatus === "Free") {
+      notifyTeams({
+        event: "released", user: station.user || whoDid,
+        stationId: station.id, stationName: station.name,
+        duration: expectedDuration,
+        usedMinutes: timestamp ? Math.round((Date.now() - timestamp) / 60_000) : null,
+        waiting: waitingList.map((e) => e.name).filter(Boolean),
+      });
+    }
     if (newStatus === "Occupied") haptic.success();
     else if (newStatus === "Free")  haptic.tap();
   };
@@ -304,8 +323,10 @@ export const useStationLogic = (station, user) => {
     await updateDoc(ref, { booking: bookingInfo, status: "Booking" });
     setBooking(bookingInfo);
     setStatus("Booking");
-    notifyTeams({ stationId: station.id, status: "BookingConfirmed", user: userName,
-      message: `${userName} booked ${station.name} for ${date.toLocaleString()}` });
+    notifyTeams({
+      event: "booked", user: userName, stationId: station.id, stationName: station.name,
+      slot: date.toLocaleString(),
+    });
   };
 
   // ── Scheduled bookings (multi-slot, conflict-checked) ────────────────────
@@ -340,8 +361,11 @@ export const useStationLogic = (station, user) => {
       });
 
       if (result.ok) {
-        notifyTeams({ stationId: station.id, status: "BookingScheduled", user: userName,
-          message: `${userName} scheduled ${station.name} ${new Date(start).toLocaleString()} -> ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` });
+        notifyTeams({
+          event: "booked", user: userName, stationId: station.id, stationName: station.name,
+          slot: `${new Date(start).toLocaleString()} to ${new Date(end).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+          duration: durationMinutes,
+        });
       } else {
         toast.error(result.reason || t("err.bookFailed"));
       }
@@ -364,7 +388,7 @@ export const useStationLogic = (station, user) => {
         const next = existing.filter((b) => b.id !== bookingId || b.user !== userName);
         tx.update(ref, { bookings: next });
       });
-      notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
+      notifyTeams({ event: "bookingCancelled", user: userName, stationId: station.id, stationName: station.name });
     } catch (e) { console.warn("Cancel scheduled failed:", e); }
   };
 
@@ -376,7 +400,7 @@ export const useStationLogic = (station, user) => {
       await updateDoc(doc(db, "stations", station.id), { booking: null, status: "Free" });
       setBooking(null);
       setStatus("Free");
-      notifyTeams({ stationId: station.id, status: "BookingCancelled", user: userName });
+      notifyTeams({ event: "bookingCancelled", user: userName, stationId: station.id, stationName: station.name });
       toast.success(t("ok.bookingCancelled"));
     };
 
@@ -430,8 +454,12 @@ export const useStationLogic = (station, user) => {
       escalationLevel:   0, // reset escalation since they're no longer overdue
     });
     setExpectedDuration(newDuration);
-    notifyTeams({ stationId: station.id, status: "Occupied", user: userName, duration: newDuration,
-      message: `${userName} extended ${station.name} by ${extra} min (new total ${newDuration} min).` });
+    notifyTeams({
+      event: "extended", user: userName, stationId: station.id, stationName: station.name,
+      addedMinutes: extra, duration: newDuration,
+      endsAt: (timestamp || Date.now()) + newDuration * 60_000,
+      waiting: waitingList.map((e) => e.name).filter(Boolean),
+    });
   };
 
   const handleSetEta = async (etaMinutes) => {
@@ -443,8 +471,10 @@ export const useStationLogic = (station, user) => {
     );
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
-    notifyTeams({ stationId: station.id, status: "Waiting", user: userName, duration: 0,
-      message: `${userName} is on the way to ${station.name} - ETA ${m} min.` });
+    notifyTeams({
+      event: "onTheWay", user: userName, stationId: station.id, stationName: station.name,
+      etaMinutes: m,
+    });
   };
 
   const handleClearEta = async () => {
@@ -468,8 +498,12 @@ export const useStationLogic = (station, user) => {
       lastOverdueNotifiedAt: Date.now() + minutes * 60_000 - REMINDER_INTERVAL_MS,
     });
 
-    notifyTeams({ stationId: station.id, status: "Occupied", user: userName,
-      message: `${userName} snoozed reminder at ${station.name} for ${minutes} min.` });
+    notifyTeams({
+      event: "snoozed", user: userName, stationId: station.id, stationName: station.name,
+      snoozeMinutes: minutes,
+      endedAt: timestamp && expectedDuration ? timestamp + expectedDuration * 60_000 : null,
+      waiting: waitingList.map((e) => e.name).filter(Boolean),
+    });
   };
 
   const handleConfirmTurn = async () => {
@@ -479,8 +513,10 @@ export const useStationLogic = (station, user) => {
     );
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
-    notifyTeams({ stationId: station.id, status: "ConfirmedTurn", user: userName, duration: 0,
-      message: `${userName} confirmed their turn at ${station.name}.` });
+    notifyTeams({
+      event: "confirmedTurn", user: userName, stationId: station.id, stationName: station.name,
+      waiting: updated.slice(1).map((e) => e.name).filter(Boolean),
+    });
   };
 
   const toggleAudio = (val) => {

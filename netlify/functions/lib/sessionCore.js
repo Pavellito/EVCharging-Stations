@@ -118,21 +118,66 @@ async function sendTeamsDM(email, title, message) {
 }
 
 /**
- * Post a card to the Teams channel.
- *
- * IMPORTANT: the Power Automate "Workflows" trigger mangles non-ASCII on
- * ingestion (emoji -> "?", em dash -> U+FFFD). Everything passed here must be
- * plain ASCII. Push and inbox copy keep their emoji; channel copy does not.
+ * Fold to plain ASCII. The Power Automate "Workflows" trigger mangles anything
+ * else on ingestion (emoji -> "?", em dash -> U+FFFD), and a Hebrew station name
+ * would arrive as mojibake. Mirror of ascii() in src/utils/teamsCard.js.
  */
-async function notifyTeamsChannel({ stationId, status, user, duration, message }) {
+function ascii(s) {
+  return String(s == null ? "" : s)
+    .replace(/[‐-―]/g, "-")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/…/g, "...")
+    .replace(/[←-⇿]/g, "->")
+    .replace(/·/g, "-")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hhmm(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** 90 -> "1h 30m". Mirror of fmtDuration() in src/utils/teamsCard.js. */
+function fmtDuration(min) {
+  const m = Math.max(0, Math.round(Number(min) || 0));
+  const h = Math.floor(m / 60);
+  return h ? (m % 60 ? `${h}h ${m % 60}m` : `${h}h`) : `${m}m`;
+}
+
+/**
+ * Post an escalation card to the Teams channel.
+ *
+ * The card names the rung of the ladder this is and what the next one does, so
+ * the escalation is legible to the channel without anyone reading this file.
+ * Mirrors buildTeamsCard() in src/utils/teamsCard.js — keep the two in step.
+ * The client owns starts, releases, extends and bookings; this owns overdue.
+ */
+async function notifyTeamsChannel({ stationName, user, endedAt, overdueMin, level, waiting }) {
   // send-teams.js reads VITE_TEAMS_WEBHOOK_URL — the VITE_ prefix is a
   // leftover from when this was called from the browser. Accept the
   // unprefixed name too so the variable can be renamed without a code change.
   const webhookUrl = process.env.TEAMS_WEBHOOK_URL || process.env.VITE_TEAMS_WEBHOOK_URL;
   if (!webhookUrl) return false;
 
-  const summary      = message || `${user} - ${status} at ${stationId}`;
-  const durationText = duration ? `${duration} min` : undefined;
+  const appUrl = process.env.APP_URL || process.env.URL;   // Netlify sets URL
+  const title = level >= 3
+    ? `URGENT: ${user} is ${fmtDuration(overdueMin)} over at ${stationName}`
+    : `${user} is ${fmtDuration(overdueMin)} over at ${stationName}`;
+  const nextStep = {
+    1: "At 20 min over, everyone waiting gets a direct message.",
+    2: "At 30 min over this goes out again, marked urgent.",
+    3: "This is the last automatic message.",
+  }[level] || "";
+
+  const facts = [
+    { name: "Slot ended", value: `${hhmm(endedAt)} (${fmtDuration(overdueMin)} ago)` },
+    { name: "Waiting", value: waiting?.length ? `${waiting.length} - ${waiting.join(", ")}` : "nobody" },
+    { name: "Asked to", value: "unplug and move the car" },
+    ...(nextStep ? [{ name: "If nothing changes", value: nextStep }] : []),
+  ].map((f) => ({ name: ascii(f.name), value: ascii(f.value) })).filter((f) => f.value);
 
   try {
     const res = await fetch(webhookUrl, {
@@ -141,18 +186,16 @@ async function notifyTeamsChannel({ stationId, status, user, duration, message }
       body: JSON.stringify({
         "@type":    "MessageCard",
         "@context": "https://schema.org/extensions",
-        summary,
-        themeColor: status === "Free" ? "10b981" : status === "Occupied" ? "ef4444" : "3b82f6",
-        sections: [{
-          activityTitle:    `EV Charging - ${status}`,
-          activitySubtitle: stationId,
-          facts: [
-            { name: "User",   value: user },
-            { name: "Status", value: status },
-            ...(durationText ? [{ name: "Duration", value: durationText }] : []),
-            ...(message      ? [{ name: "Message",  value: message }]      : []),
-          ],
-        }],
+        summary:    ascii(title),
+        themeColor: "DC2626",
+        sections: [{ activityTitle: ascii(title), facts, markdown: false }],
+        ...(appUrl ? {
+          potentialAction: [{
+            "@type": "OpenUri",
+            name: "Open EV Charging",
+            targets: [{ os: "default", uri: appUrl }],
+          }],
+        } : {}),
       }),
     });
     return res.ok;
@@ -308,18 +351,18 @@ async function checkStation(station, now) {
 
   const waiterNames = waitingList.map((w) => w.name).filter(Boolean);
 
-  // Channel copy is ASCII-only — see notifyTeamsChannel.
+  // One card shape for all three rungs; the card itself says which rung it is
+  // and what the next one does. Copy is folded to ASCII inside.
+  const card = {
+    stationName: name, user: user || "Unknown",
+    endedAt: timestamp + totalSec * 1000,
+    overdueMin, level: nextLevel, waiting: waiterNames,
+  };
+
   if (nextLevel === 1) {
-    await notifyTeamsChannel({
-      stationId: id, status: "Overdue", user: user || "Unknown", duration,
-      message: `${user} - your charging session at ${name} ended 10+ min ago. Please move your car.`,
-    });
+    await notifyTeamsChannel(card);
   } else if (nextLevel === 2) {
-    const ccList = waiterNames.length ? ` (Waiting: ${waiterNames.join(", ")})` : "";
-    await notifyTeamsChannel({
-      stationId: id, status: "Overdue", user: user || "Unknown", duration,
-      message: `${user} - 20+ min overdue at ${name}. Please release the cable.${ccList}`,
-    });
+    await notifyTeamsChannel(card);
     await Promise.all(waiterNames.map((waiter) => deliver({
       userName: waiter,
       type:  "station-blocked",
@@ -328,10 +371,7 @@ async function checkStation(station, now) {
       dm:    true,
     })));
   } else if (nextLevel === 3) {
-    await notifyTeamsChannel({
-      stationId: id, status: "Overdue", user: user || "Unknown", duration,
-      message: `URGENT: ${name} is 30+ min overdue. ${user}, please move your car immediately.`,
-    });
+    await notifyTeamsChannel(card);
   }
   actions.push(`escalation-${nextLevel}:${name}`);
 

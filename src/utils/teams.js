@@ -1,37 +1,21 @@
+import { buildTeamsCard } from "./teamsCard";
+
 /**
  * notifyTeams — posts a card to a Teams channel via the VITE_TEAMS_WEBHOOK_URL
  * webhook (a Power Automate "Workflows" trigger). Set it in .env and in Netlify.
  *
- * IMPORTANT: the Power Automate "When a Teams webhook request is received"
- * trigger strips non-ASCII characters on ingestion (emoji -> "?", "—" -> "�"),
- * so keep all text sent here plain ASCII. Do not add emoji or em dashes.
+ * Takes an *event* rather than a status string; buildTeamsCard turns it into the
+ * sentence a person would say plus only the facts that event changes, and folds
+ * everything to ASCII because Power Automate mangles anything else. See
+ * utils/teamsCard.js.
  *
- * @param {{ stationId: string, status: string, user: string, duration?: number, message?: string }} payload
+ * @param {{ event: string, user: string, stationId: string, stationName?: string }} e
  */
-export const notifyTeams = async ({ stationId, status, user, duration, message }) => {
-
-  const summary = message || `${user} - ${status} at ${stationId}`;
-  const durationText = duration ? `${duration} min` : undefined;
-
-  // Teams MessageCard (widest compatibility). Keep text ASCII (see note above).
-  const body = {
-    "@type":      "MessageCard",
-    "@context":   "https://schema.org/extensions",
-    summary,
-    themeColor:   status === 'Free' ? '10b981' : status === 'Occupied' ? 'ef4444' : '3b82f6',
-    sections: [
-      {
-        activityTitle:    `EV Charging - ${status}`,
-        activitySubtitle: stationId,
-        facts: [
-          { name: 'User',     value: user },
-          { name: 'Status',   value: status },
-          ...(durationText ? [{ name: 'Duration', value: durationText }] : []),
-          ...(message       ? [{ name: 'Message',  value: message }]     : []),
-        ],
-      },
-    ],
-  };
+export const notifyTeams = async (e) => {
+  const body = buildTeamsCard(
+    e,
+    typeof window !== "undefined" ? window.location.origin : undefined
+  );
 
   try {
     const res = await fetch('/.netlify/functions/send-teams', {
