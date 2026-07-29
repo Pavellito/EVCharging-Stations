@@ -15,6 +15,7 @@ import { OnboardingTour }   from "./components/OnboardingTour";
 import PushDebug            from "./components/PushDebug";
 import { TabBar, TABS }     from "./components/TabBar";
 import { OverdueBanner }    from "./components/OverdueBanner";
+import { MySession }        from "./components/MySession";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -27,6 +28,7 @@ const App = () => {
   const [showForm,       setShowForm]       = useState(false);
   const [showAnalytics,  setShowAnalytics]  = useState(false);
   const [tab,            setTab]            = useState(TABS.NOW);
+  const [browsingAll,    setBrowsingAll]    = useState(false);
   const [showAdmin,      setShowAdmin]      = useState(false);
   const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
@@ -186,6 +188,11 @@ const App = () => {
   }, [user?.name]);
 
   // ── Derived stats for header ─────────────────────────────────────────────
+  // The signed-in user's own live session, overdue or not.
+  const myStation = stations.find(
+    (s) => s.status === "Occupied" && s.user === user?.name && s.timestamp
+  ) || null;
+
   // The signed-in user's own overdue session, if any. Drives both the red Now
   // tab and the persistent banner, so they can never disagree.
   const myOverdueStation = stations.find(
@@ -348,7 +355,19 @@ const App = () => {
           </div>
         )}
 
-        {tab === TABS.NOW && (
+        {tab === TABS.NOW && myStation && !browsingAll && (
+          <div className="flex flex-col gap-3">
+            <MySession station={myStation} user={user} onBack={() => setBrowsingAll(true)} />
+            <button
+              onClick={() => setBrowsingAll(true)}
+              className="self-start text-xs font-bold text-sky-600 hover:text-sky-700 px-1 py-2"
+            >
+              {t("session.viewAll")}
+            </button>
+          </div>
+        )}
+
+        {tab === TABS.NOW && (!myStation || browsingAll) && (
         stations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 text-slate-500">
             <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />

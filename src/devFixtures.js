@@ -35,9 +35,13 @@ export const demoStations = () => {
       userAvatarEmoji: "🚗",
       userAvatarColor: "#3b82f6",
       timestamp: now - 45 * MIN,
-      duration: 120,
+      duration: 120,           // ends at now+75
       waitingList: [],
-      bookings: [],
+      // Booked from now+100, so on MySession +15 is fine (ends now+90) while
+      // +30 and +1h collide. Exercises the extend-conflict rule.
+      bookings: [
+        { id: "b2", user: "Yaniv", start: now + 100 * MIN, end: now + 160 * MIN, createdAt: now },
+      ],
     },
     {
       id: "demo-overdue",
