@@ -125,6 +125,28 @@ const CAR_COLORS = [
   { id: 'purple',  hex: '#9333EA', label: 'Purple' },
 ];
 
+/**
+ * Chrome for the settings panel. Module scope on purpose: declared inside the
+ * component it would be a fresh component type each render, remounting the
+ * whole form and wiping whatever the user had half-typed.
+ */
+const Wrap = ({ inline, children }) =>
+  inline ? (
+    <div className="w-full bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+      {children}
+    </div>
+  ) : (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 60 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+        className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+
 export const ProfileSettings = ({ isOpen, onClose, user, inline = false }) => {
   const { t } = useI18n();
   const [displayName, setDisplayName] = useState(user?.name || '');
@@ -192,31 +214,9 @@ export const ProfileSettings = ({ isOpen, onClose, user, inline = false }) => {
 
   if (!isOpen) return null;
 
-  // `inline` renders the settings as ordinary page content for the Me tab
-  // instead of a bottom sheet over a dimmed backdrop.
-  const Shell = inline
-    ? ({ children }) => (
-        <div className="w-full bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
-          {children}
-        </div>
-      )
-    : ({ children }) => (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
-          <motion.div
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 60 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
-          >
-            {children}
-          </motion.div>
-        </div>
-      );
-
   return (
     <AnimatePresence>
-      <Shell>
+      <Wrap inline={inline}>
           {/* Drag handle (mobile) */}
           <div className="flex justify-center pt-3 pb-1 sm:hidden">
             <div className="w-10 h-1 bg-slate-200 rounded-full" />
@@ -486,7 +486,7 @@ export const ProfileSettings = ({ isOpen, onClose, user, inline = false }) => {
               {saved ? `✓ ${t('profile.saved')}` : saving ? t('profile.saving') : t('profile.save')}
             </button>
           </div>
-      </Shell>
+      </Wrap>
     </AnimatePresence>
   );
 };

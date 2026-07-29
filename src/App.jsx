@@ -14,6 +14,7 @@ import { InstallPrompt }    from "./components/InstallPrompt";
 import { OnboardingTour }   from "./components/OnboardingTour";
 import PushDebug            from "./components/PushDebug";
 import { TabBar, TABS }     from "./components/TabBar";
+import { OverdueBanner }    from "./components/OverdueBanner";
 import { useI18n }          from "./i18n";
 import { usePullToRefresh } from "./hooks/usePullToRefresh";
 import { useNotifications } from "./hooks/useNotifications";
@@ -185,12 +186,14 @@ const App = () => {
   }, [user?.name]);
 
   // ── Derived stats for header ─────────────────────────────────────────────
-  // Drives the red Now tab: the one state that must reach the user on any tab.
-  const hasMyOverdueSession = stations.some(
+  // The signed-in user's own overdue session, if any. Drives both the red Now
+  // tab and the persistent banner, so they can never disagree.
+  const myOverdueStation = stations.find(
     (s) => s.status === "Occupied" && s.user === user?.name &&
            s.timestamp && s.duration &&
            Date.now() - s.timestamp > s.duration * 60_000
-  );
+  ) || null;
+  const hasMyOverdueSession = !!myOverdueStation;
 
   const freeCount     = stations.filter((s) => s.status === "Free").length;
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
@@ -236,6 +239,10 @@ const App = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {myOverdueStation && (
+        <OverdueBanner station={myOverdueStation} user={user} />
       )}
 
       {/* ── Screen title row ─────────────────────────────────────────────────
