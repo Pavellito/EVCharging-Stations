@@ -4,7 +4,9 @@ import "react-datepicker/dist/react-datepicker.css";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useStationLogic } from "../hooks/useStationLogic";
+import { useCardTilt } from "../hooks/useCardTilt";
 import { useI18n } from "../i18n";
+import "./StationCard.css";
 import { Confetti } from "./Confetti";
 import { GlassCard } from "./ui/GlassCard";
 import { ProgressRing } from "./ui/ProgressRing";
@@ -18,6 +20,7 @@ const IconWrench = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stro
 
 const StationCard = ({ station, user, avgSessionMin = 60 }) => {
   const { t } = useI18n();
+  const tilt = useCardTilt();
   const {
     status,
     expectedDuration,
@@ -81,6 +84,8 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
 
   // Derived UI values
   const isOccupied = status === "Occupied";
+  // Single source for "past its slot" — was recomputed inline in three places.
+  const isOverdue = isOccupied && expectedDuration > 0 && elapsed > expectedDuration * 60;
   const isBookingStation = ["Dudi Station", "Emanuel Station", "Shadi Station", "Yaniv Braver Station"].includes(station.name?.trim());
   const isWaitingListEnabled = ["Station26", "Station27", "Yaniv Braver Station", "Shadi Station"].includes(station.name?.trim());
   const meOnWaitlist = Array.isArray(waitingList) && waitingList.some(e => e.name === (user?.name || ""));
@@ -119,23 +124,42 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
   const nextBooking = upcomingBookings.find((b) => b.start > Date.now());
   const nextBookingIn = nextBooking ? Math.round((nextBooking.start - Date.now()) / 60_000) : null;
 
-  // Status Colors (Vibrant on White)
+  // Status colours.
+  //
+  // Occupied used to be red — the same red as overdue. Occupied is the normal
+  // state of a working charger, so colouring it as an alarm meant the one card
+  // that genuinely needed someone to act did not stand out from the ones that
+  // were simply in use. Charging is now blue; red is spent only on overdue.
   const statusColor =
-    status === "Free" ? "text-emerald-600" :
-      status === "Occupied" ? "text-red-600" :
-        status === "Booking" ? "text-blue-600" :
-          isMaintenance ? "text-amber-600" : "text-slate-500";
+    isOverdue ? "text-red-600" :
+      status === "Free" ? "text-emerald-600" :
+        status === "Occupied" ? "text-blue-600" :
+          status === "Booking" ? "text-indigo-600" :
+            isMaintenance ? "text-slate-500" : "text-slate-500";
 
   const statusDot =
-    status === "Free" ? "bg-emerald-500 shadow-emerald-500/50" :
-      status === "Occupied" ? "bg-red-500 shadow-red-500/50" :
-        status === "Booking" ? "bg-blue-500 shadow-blue-500/50" :
-          isMaintenance ? "bg-amber-500 shadow-amber-500/50" : "bg-slate-400";
+    isOverdue ? "bg-red-500 shadow-red-500/50" :
+      status === "Free" ? "bg-emerald-500 shadow-emerald-500/50" :
+        status === "Occupied" ? "bg-blue-500 shadow-blue-500/50" :
+          status === "Booking" ? "bg-indigo-500 shadow-indigo-500/50" :
+            isMaintenance ? "bg-slate-400" : "bg-slate-400";
+
+  // Z depth encodes priority: overdue nearest, out-of-service behind the plane.
+  const depthClass =
+    isMaintenance ? "depth-down" :
+      isOverdue ? "depth-overdue" :
+        isOccupied ? "depth-charging" : "depth-free";
 
   return (
-    <div className="h-full perspective-1000 group/3d"> {/* 3D Container */}
+    <div className="h-full card-stage">
       <Confetti active={showConfetti} onDone={() => setShowConfetti(false)} />
-      <GlassCard className="flex flex-col h-full justify-between transition-all duration-500 transform-style-3d group-hover/3d:rotate-x-2 group-hover/3d:rotate-y-2 group-hover/3d:scale-[1.02] group-hover/3d:shadow-2xl group-hover/3d:shadow-blue-500/20">
+      <div
+        ref={tilt.ref}
+        onPointerMove={tilt.onPointerMove}
+        onPointerLeave={tilt.onPointerLeave}
+        className={`card-3d card-glow ${depthClass}`}
+      >
+      <GlassCard className="card-spec flex flex-col h-full justify-between transition-shadow duration-500 hover:shadow-2xl hover:shadow-blue-500/20">
         {/* Audio Elements */}
         <audio id={`overdue-audio-${station.id}`} src="/sounds/release-reminder-friendly.mp3" preload="auto" />
         <audio id={`confirm-audio-${station.id}`} src="/sounds/confirm-reminder-gentle.mp3" preload="auto" />
@@ -603,6 +627,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
           </div>
         )}
       </GlassCard>
+      </div>
     </div>
   );
 };
