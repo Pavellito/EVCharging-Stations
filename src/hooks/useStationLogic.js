@@ -2,10 +2,9 @@ import { useState, useEffect } from "react";
 import { doc, updateDoc, addDoc, collection, getDoc, runTransaction } from "firebase/firestore";
 import { toast } from "sonner";
 import { db } from "../firebase";
-import { notifyTeams, sendTeamsDM } from "../utils/teams";
-import { sendPushToUser } from "../utils/push";
+import { notifyTeams } from "../utils/teams";
 import { haptic } from "../utils/haptics";
-import { writeInboxItem } from "../utils/inbox";
+import { deliver } from "../utils/notify";
 import { useI18n } from "../i18n";
 
 export const useStationLogic = (station, user) => {
@@ -115,31 +114,32 @@ export const useStationLogic = (station, user) => {
 
         if (!result) return;
 
-        // Notify the user who lost their slot
+        // Lost their slot: inbox + push. No DM — nothing is time-boxed for
+        // them any more and they are not blocking anyone.
         const droppedName = result.dropped?.name;
         if (droppedName) {
-          sendPushToUser({ db, userName: droppedName,
+          deliver({
+            userName: droppedName,
+            type:  "booking-expired",
             title: "Slot Released ⌛",
-            body: `You didn't confirm in time at ${station.name}. Re-join the waitlist if still needed.` });
-          sendTeamsDM({ db, userName: droppedName,
-            title: "Slot Released ⌛",
-            message: `Your turn at ${station.name} expired (no confirmation in 5 min). Re-join the waitlist if still needed.` });
-          writeInboxItem({ userName: droppedName, type: "booking-expired", title: "Slot Released ⌛",
-            body: `Your turn at ${station.name} expired. Re-join the waitlist if still needed.` });
+            body:  `Your turn at ${station.name} expired. Re-join the waitlist if still needed.`,
+            push:  true,
+          });
         }
 
-        // Notify the newly promoted user
+        // Promoted: inbox + push + DM. The 5-minute confirm window is the one
+        // case where the redundancy earns its keep — missing it costs the slot.
+        // No channel post: "it is X's turn" is noise for everyone but X.
         if (result.promoted?.name) {
-          notifyTeams({ stationId: station.id, status: "NextUp", user: result.promoted.name, duration: 0,
-            message: `${result.promoted.name}, it's your turn at ${station.name}! Confirm within 5 min.` });
-          sendPushToUser({ db, userName: result.promoted.name,
+          deliver({
+            userName: result.promoted.name,
+            type:  "your-turn",
             title: "It's Your Turn! 🔔",
-            body: `${station.name} is free. Confirm within 5 minutes.` });
-          sendTeamsDM({ db, userName: result.promoted.name,
-            title: "It's Your Turn! 🔔",
-            message: `You're up at ${station.name}. Open the app and confirm within 5 minutes.` });
-          writeInboxItem({ userName: result.promoted.name, type: "your-turn", title: "It's Your Turn! 🔔",
-            body: `${station.name} is free. Confirm within 5 minutes.` });
+            body:  `${station.name} is free. Confirm within 5 minutes.`,
+            dmBody: `You're up at ${station.name}. Open the app and confirm within 5 minutes.`,
+            push:  true,
+            dm:    true,
+          });
         }
       } catch (e) {
         console.warn("Auto-expire transaction failed:", e);
@@ -272,14 +272,17 @@ export const useStationLogic = (station, user) => {
       payload.waitingList = updated;
       setWaitingList(updated);
 
-      notifyTeams({ stationId: station.id, status: "NextUp", user: nextUp.name, duration: 0,
-        message: `${nextUp.name}, it's your turn at ${station.name}! You have 5 min to confirm.` });
-      sendPushToUser({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
-        body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
-      sendTeamsDM({ db, userName: nextUp.name, title: "It's Your Turn! 🔔",
-        message: `You can now charge at ${station.name}. Open the app and confirm within 5 minutes.` });
-      writeInboxItem({ userName: nextUp.name, type: "your-turn", title: "It's Your Turn! 🔔",
-        body: `You can now charge at ${station.name}. Confirm within 5 minutes.` });
+      // Same policy as the auto-expire promotion above: inbox + push + DM for
+      // the 5-minute confirm window, no channel post.
+      deliver({
+        userName: nextUp.name,
+        type:  "your-turn",
+        title: "It's Your Turn! 🔔",
+        body:  `You can now charge at ${station.name}. Confirm within 5 minutes.`,
+        dmBody: `You can now charge at ${station.name}. Open the app and confirm within 5 minutes.`,
+        push:  true,
+        dm:    true,
+      });
     }
 
     await updateDoc(ref, payload);
@@ -392,14 +395,15 @@ export const useStationLogic = (station, user) => {
     const updated = [...waitingList, entry];
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
-    notifyTeams({ stationId: station.id, status: "Waiting", user: userName });
+    // No Teams channel post. Joining a queue is visible in the app to anyone
+    // who cares and does not warrant interrupting the whole channel.
   };
 
   const handleLeaveWaitingList = async () => {
     const updated = waitingList.filter((e) => e.name !== userName);
     await updateDoc(doc(db, "stations", station.id), { waitingList: updated });
     setWaitingList(updated);
-    notifyTeams({ stationId: station.id, status: "LeftWaiting", user: userName });
+    // No Teams channel post — see handleJoinWaitingList.
   };
 
   const handleExtendSession = async (addMinutes) => {

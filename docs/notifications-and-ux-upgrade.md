@@ -77,22 +77,46 @@ Expect `{"checked":N,"occupied":M,"actions":[...],"ms":...}`.
 Then confirm on a real device that an overdue session produces **exactly one**
 push, with two browsers open.
 
-## 2. Cut the notification fan-out — PLANNED
+## 2. Cut the notification fan-out — DONE
 
-The policy table above is implemented in `sessionCore`, but the *client* still
-fans out to all four channels for the events it owns — `handleStatusChange`,
-the waitlist auto-expire, join/leave. Those should route through the same
-policy rather than calling all four senders inline.
+`src/utils/notify.js` exports a client `deliver()` mirroring the server one, so
+the policy lives in two places that read identically instead of being open-coded
+at every call site. `useStationLogic` no longer imports `sendPushToUser`,
+`sendTeamsDM` or `writeInboxItem` at all — only `deliver` and `notifyTeams`.
 
-## 3. Replace browser dialogs — PLANNED
+What actually changed for users:
 
-1 `prompt()`, 18 `alert()`, 4 `window.confirm()`.
+| Event | Before | After |
+|---|---|---|
+| Your turn (promoted) | inbox + push + DM + **channel** | inbox + push + DM |
+| Slot released (expired) | inbox + push + **DM** | inbox + push |
+| Joined waitlist | **channel post** | nothing — visible in-app |
+| Left waitlist | **channel post** | nothing — visible in-app |
 
-Highest-traffic one first: the duration `prompt()` in `handleStatusChange`.
-It already accepts `presetDurationMinutes`, so a preset sheet
-(1h / 2h / 4h / until 17:00 / custom) can hang off the existing parameter
-without touching the write path. `sonner` is already a dependency and unused
-for these flows.
+The 5-minute confirm window keeps push *and* DM: it is the one case where the
+redundancy earns its keep, because missing it costs the slot.
+
+**Behaviour change worth knowing:** the Teams channel no longer gets a post when
+someone joins or leaves a queue, or when a turn is handed over. If the team
+relied on that ambient visibility, restoring any one of them is a single
+`notifyTeams` call at the relevant site.
+
+## 3. Replace browser dialogs — DONE
+
+12 `alert()` calls became `toast.error`, routed through i18n (24 new keys
+across `en` and `he`, parity verified at 192/192). The `window.confirm` in
+`handleCancelBooking` became a sonner action toast — non-blocking, so that
+handler is now fire-and-forget rather than awaiting a modal result.
+
+The duration `prompt()` was **removed, not replaced**. The original plan called
+it the highest-traffic dialog; that was wrong. `StationCard` already has a
+proper picker sheet with presets and custom hours, and both call sites pass
+`presetDurationMinutes`, so the prompt was unreachable. It now bails with a
+toast instead of guessing a duration.
+
+`AdminPanel.jsx` still has four `window.confirm` calls. Those are
+admin-only and destructive (reset all, delete station), where a blocking
+confirm is arguably the right control — left alone deliberately.
 
 ## Known issues found along the way — not yet addressed
 
