@@ -2,6 +2,7 @@ import { getMessaging, getToken, onMessage, isSupported } from "firebase/messagi
 import { app, db } from "./firebase";
 import { doc, updateDoc, setDoc, arrayUnion } from "firebase/firestore";
 import { toast } from 'sonner';
+import { diagnosePush, canPrompt, PUSH_STATUS } from "./utils/pushStatus";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY;
 
@@ -25,21 +26,59 @@ async function saveTokenToFirestore(token) {
   }
 }
 
-export async function initPush() {
+/**
+ * Record why this user does or does not have push, so the admin panel can say
+ * "blocked in browser" or "iPhone, app not installed" instead of just "no push".
+ */
+async function recordStatus(status) {
+  try {
+    const userId = JSON.parse(localStorage.getItem("userCredentials") || "{}")?.name;
+    if (!userId) return;
+    await setDoc(
+      doc(db, "users", userId),
+      { pushStatus: status, pushStatusAt: Date.now() },
+      { merge: true }
+    );
+  } catch (e) {
+    console.warn("Could not record push status:", e.message);
+  }
+}
+
+/**
+ * @param {{ interactive?: boolean }} opts
+ *   interactive:true  — called from a click; may show the permission prompt.
+ *   interactive:false — page load; refreshes the token only if permission was
+ *                       already granted, and never prompts.
+ *
+ * Why the split: this used to call requestPermission() straight from a
+ * useEffect on load. Firefox and Safari require a user gesture, so that could
+ * never succeed there; and Chrome switches a site to quiet notification UI
+ * after a couple of dismissals, permanently suppressing later prompts. The
+ * auto-prompt was manufacturing the "no push" users it was meant to create.
+ */
+export async function initPush({ interactive = false } = {}) {
   try {
     const supported = await isSupported();
-    if (!supported) {
-      console.warn("Firebase Messaging not supported in this browser.");
-      return null;
-    }
-    if (!("Notification" in window)) {
-      console.warn("Notifications API not supported in this browser.");
-      return null;
+
+    // Diagnose first — this never prompts.
+    const status = diagnosePush(supported);
+    if (status !== PUSH_STATUS.GRANTED) {
+      await recordStatus(status);
+      if (!interactive || !canPrompt(status)) {
+        // Blocked, unsupported, or iOS-in-a-tab: prompting is either
+        // impossible or an instant silent rejection. Let the UI explain.
+        return null;
+      }
     }
 
-    const permission = await Notification.requestPermission();
+    if (!supported || !("Notification" in window)) return null;
+
+    const permission = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+
     if (permission !== "granted") {
-      console.warn("Notifications denied by user");
+      await recordStatus(PUSH_STATUS.DENIED);
       return null;
     }
 
@@ -63,7 +102,7 @@ export async function initPush() {
 
     localStorage.setItem("fcmToken", token);
     await saveTokenToFirestore(token);
-    console.log("🔑 FCM token acquired");
+    await recordStatus(PUSH_STATUS.GRANTED);
     return token;
   } catch (err) {
     console.error("🔥 Error getting FCM token:", err);

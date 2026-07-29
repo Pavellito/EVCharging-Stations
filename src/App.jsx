@@ -175,9 +175,14 @@ const App = () => {
   }, []);
 
   // ── Init push notifications ──────────────────────────────────────────────
+  // Non-interactive: refreshes the token for users who already granted
+  // permission, and records why the rest have none. It must never prompt from
+  // here — an auto-prompt cannot succeed in Firefox or Safari (no user
+  // gesture) and pushes Chrome into quiet mode after a couple of dismissals,
+  // which is how users ended up permanently unable to enable it.
   useEffect(() => {
     if (!user?.name) return;
-    initPush().catch(console.error);
+    initPush({ interactive: false }).catch(console.error);
   }, [user?.name]);
 
   // ── Derived stats for header ─────────────────────────────────────────────
