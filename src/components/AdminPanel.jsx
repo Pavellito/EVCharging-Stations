@@ -493,8 +493,15 @@ export const AdminPanel = ({ isOpen, onClose }) => {
 
                   {/* Push cannot be used to ask for push — see askToEnablePush. */}
                   {(() => {
-                    const off = users.filter((u) => u.tokenCount === 0).length;
+                    const targets = users.filter((u) => u.tokenCount === 0);
+                    const off = targets.length;
                     if (off === 0) return null;
+                    // A user document holds an email only if that person opened
+                    // Profile and typed one; sign-in writes name and joinedAt
+                    // alone. So the DM route is usually much narrower than it
+                    // looks, and the number belongs here rather than in the
+                    // toast after the fact.
+                    const dmable = targets.filter((u) => u.email).length;
                     return (
                       <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
                         <p className="text-xs font-bold text-amber-800">
@@ -502,6 +509,9 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                         </p>
                         <p className="text-[11px] font-medium text-amber-700 leading-relaxed">
                           {t("push.askExplain")}
+                        </p>
+                        <p className="text-[11px] font-bold text-amber-800">
+                          {t("push.askReach", { dm: dmable, rest: off - dmable })}
                         </p>
                         <button
                           onClick={askToEnablePush}
