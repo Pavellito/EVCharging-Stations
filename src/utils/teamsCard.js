@@ -176,6 +176,11 @@ const describe = (e) => {
         facts: [{ name: "Behind them", value: e.waiting?.length ? `${e.waiting.length}` : "nobody" }],
       };
 
+    // An admin announcement. No facts: the message is the whole point, and a
+    // fact table under a one-line notice reads like a form.
+    case "announcement":
+      return { title: e.message || "EV Charging", color: COLOR.progress, facts: [] };
+
     case "onTheWay":
       return {
         title: `${user} is on the way to ${station}`,

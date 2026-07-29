@@ -6,6 +6,7 @@ import { deliver } from "../utils/notify";
 import { haptic } from "../utils/haptics";
 import { useI18n } from "../i18n";
 import { QueueCard } from "./QueueCard";
+import { PushNudge } from "./PushNudge";
 import { StationRow } from "./StationRow";
 import { fasterAlternative, freeAtMs, myEtaMs, sessionEndMs } from "../utils/queue";
 
@@ -184,6 +185,10 @@ export const Home = ({ stations, user, avgSessionMin = 60, myPlace, onStartAt, o
           </p>
         </div>
       )}
+
+      {/* Under the answer, above everything else: the one place where "you will
+          not hear when it is your turn" is obviously true. */}
+      <PushNudge context={myStation ? "queued" : "idle"} />
 
       {offer && (
         <section className="flex-shrink-0 bg-emerald-50 border border-emerald-200 rounded-2xl

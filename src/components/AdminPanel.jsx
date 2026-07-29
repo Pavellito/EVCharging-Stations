@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useI18n } from "../i18n";
 import { mergeUsers, groupDuplicates } from "../utils/userMerge";
 import { writeInboxItem } from "../utils/inbox";
+import { notifyTeams } from "../utils/teams";
 
 const TAB_IDS = ["Stations", "Broadcast", "Add Station", "Users"];
 
@@ -230,6 +231,13 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     const body  = "You will not hear when a charger frees up, when it is your turn, or when your slot runs out. Open EV Charging, go to Me, and press Turn on next to Push. On iPhone, add the app to your Home Screen first.";
     let dmSent = 0;
     try {
+      // One channel post as well. It is the only thing that reaches the people
+      // with no email on file, and it is where this kind of ask belongs anyway.
+      await notifyTeams({
+        event: "announcement",
+        message: "EV Charging notifications are off for some of you. Open EV Charging, go to Me, and press Turn on next to Push - that is the only place the browser can ask. On iPhone, add the app to your Home Screen first.",
+      });
+
       await Promise.all(targets.map(async (u) => {
         await writeInboxItem({ userName: u.name, type: "enable-push", title, body });
         if (!u.email) return;

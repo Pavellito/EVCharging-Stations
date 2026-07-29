@@ -80,5 +80,17 @@ eq("non-ASCII names fall back to the id", title(buildTeamsCard({
   stationName: "עמדה ב", duration: 60, endsAt: at(15, 0), waiting: [],
 })), "Someone started charging at Station27");
 
+// An admin announcement is the only card with no fact table: the message is the
+// whole point, and the channel post is the only route to the people who have no
+// email on file and so cannot be DM'd.
+const announce = buildTeamsCard({
+  event: "announcement",
+  message: "EV Charging notifications are off for some of you - open Me and press Turn on.",
+}, "https://EV Charging.example");
+eq("announcement is just the message", title(announce),
+   "EV Charging notifications are off for some of you - open Me and press Turn on.");
+eq("announcement carries no facts", facts(announce), []);
+eq("announcement still links in", announce.potentialAction[0].name, "Open EV Charging");
+
 console.log(fails ? `\n${fails} check(s) failed` : "\nall Teams card checks passed");
 process.exit(fails ? 1 : 0);
