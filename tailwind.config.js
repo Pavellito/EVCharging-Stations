@@ -20,6 +20,13 @@ module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      // Registered here rather than only on `body`, because App.jsx puts a
+      // `font-sans` utility on the root element which would otherwise win
+      // over the base rule and silently fall back to the system stack.
+      fontFamily: {
+        sans: ['Sora', 'system-ui', 'sans-serif'],
+        data: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+      },
       keyframes: {
         flash: {
           '0%, 100%': { backgroundColor: '#f87171', color: 'white' },

@@ -185,7 +185,7 @@ const App = () => {
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-800 font-sans selection:bg-blue-500/30 relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#05080D] text-slate-200 font-sans selection:bg-emerald-400/30 relative overflow-x-hidden">
       {/* Background */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <img src="/assets/final_ev_bg.jpg" className="w-full h-full object-cover opacity-90" alt="" />

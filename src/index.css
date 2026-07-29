@@ -1,9 +1,22 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Sora carries the UI — geometric and slightly technical, which suits a
+   charging board better than Inter's neutrality. JetBrains Mono handles every
+   number and micro-label so timers stay in a fixed column instead of drifting
+   as the digits change. */
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "react-datepicker/dist/react-datepicker.css";
 
 @layer base {
     body {
-        @apply bg-slate-950 text-slate-200 font-sans;
+        @apply bg-[#05080D] text-slate-200;
+        font-family: 'Sora', system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+@layer utilities {
+    .font-data {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
     }
 }
 

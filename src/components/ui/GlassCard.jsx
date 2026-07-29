@@ -10,14 +10,17 @@ export const GlassCard = ({ children, className = "" }) => {
             whileHover={{ y: -5, transition: { duration: 0.2 } }}
             className={`
             relative overflow-hidden
-            bg-white/90 backdrop-blur-xl 
-            border border-white/50 shadow-xl shadow-black/5
-            rounded-3xl p-6
+            bg-[#0C121C]/[0.72] backdrop-blur-2xl
+            border border-white/[0.09] shadow-2xl shadow-black/50
+            rounded-2xl p-6
             transition-colors duration-300
             ${className}
         `}>
-            {/* Subtle light gradient top-left */}
-            <div className="absolute -top-10 -left-10 w-40 h-40 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
+            {/* Light catching the top edge — reads as a physical pane of glass
+                rather than a flat panel, and is what makes the dark card feel
+                lit rather than merely dim. */}
+            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+            <div className="absolute -top-16 -left-10 w-52 h-52 bg-cyan-400/[0.07] rounded-full blur-3xl pointer-events-none" />
 
             <div className="relative z-10">
                 {children}
