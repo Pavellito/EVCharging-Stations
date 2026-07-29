@@ -1,8 +1,14 @@
 /**
  * daily-reset — plain HTTP function.
- * Triggered on schedule by the GitHub Actions workflow (.github/workflows/cron.yml)
- * which POSTs to this endpoint at 15:00 UTC (18:00 Israel time). Also callable
- * by the admin "Run reset now" button for manual testing.
+ *
+ * Triggered by the GitHub Actions workflow (.github/workflows/cron.yml), which
+ * POSTs here at 14:00, 14:20 and 14:40 UTC — 17:00 Israel time, three times
+ * because Actions skips schedules under load and runReset dedups by Israel
+ * calendar date. Also callable from the admin "Run reset now" button.
+ *
+ * The comment here used to say 15:00 UTC / 18:00 Israel, which matched neither
+ * the workflow nor reality. Worth being exact about when a job that ends live
+ * sessions runs.
  */
 const { runReset } = require("./lib/resetCore");
 
