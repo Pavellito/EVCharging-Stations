@@ -432,15 +432,7 @@ const App = () => {
             "View all" goes to Chargers rather than swapping the grid in under
             the same tab title, which is what browsingAll used to do. */}
         {tab === TABS.NOW && myStation && (
-          <div className="flex flex-col gap-3">
-            <MySession station={myStation} user={user} onBack={() => setTab(TABS.CHARGERS)} />
-            <button
-              onClick={() => setTab(TABS.CHARGERS)}
-              className="self-start text-xs font-bold text-sky-600 hover:text-sky-700 px-1 py-2"
-            >
-              {t("session.viewAll")}
-            </button>
-          </div>
+          <MySession station={myStation} user={user} onBack={() => setTab(TABS.CHARGERS)} />
         )}
 
         {tab === TABS.NOW && !myStation && (

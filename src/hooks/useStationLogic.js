@@ -234,6 +234,7 @@ export const useStationLogic = (station, user) => {
     // Fetch car info + avatar when starting charging
     let userCar = "";
     let userCarBrand = "";
+    let userCarColor = "";
     let userAvatarEmoji = "";
     let userAvatarColor = "";
     if (newStatus === "Occupied" && userName) {
@@ -243,6 +244,7 @@ export const useStationLogic = (station, user) => {
           const data = userDoc.data();
           userCarBrand = data.carBrand || "";
           userCar = [data.carModel].filter(Boolean).join(" ");
+          userCarColor = data.carColor || "";
           userAvatarEmoji = data.avatarEmoji || "";
           userAvatarColor = data.avatarColor || "";
         }
@@ -255,6 +257,7 @@ export const useStationLogic = (station, user) => {
       user:                newStatus === "Occupied" ? userName : "",
       userCar:             newStatus === "Occupied" ? userCar : "",
       userCarBrand:        newStatus === "Occupied" ? userCarBrand : "",
+      userCarColor:        newStatus === "Occupied" ? userCarColor : "",
       userAvatarEmoji:     newStatus === "Occupied" ? userAvatarEmoji : "",
       userAvatarColor:     newStatus === "Occupied" ? userAvatarColor : "",
       timestamp:           newTimestamp,

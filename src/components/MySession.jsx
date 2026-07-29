@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useStationLogic } from "../hooks/useStationLogic";
 import { useI18n } from "../i18n";
-import { CAR_BRANDS } from "./ProfileSettings";
+import { CAR_BRANDS, CAR_COLORS } from "./ProfileSettings";
 
 const MS_MIN = 60_000;
 const clock = (ms) =>
@@ -15,11 +15,30 @@ const hm = (totalMin) => {
 };
 
 /**
- * My session — replaces the occupied branch of StationCard and its
- * ProgressRing with a dedicated screen, per handoff 1d.
+ * The escalation ladder, in minutes past the booked end. Mirrors tierFor() in
+ * netlify/functions/lib/sessionCore.js — if that changes, change this. Shown
+ * *before* it fires, which is the whole point: at 21 minutes left there is still
+ * time to extend or come back, and at 21 minutes over there is not.
+ */
+const LADDER = [
+  { at: 0,  key: "session.stepReminder" },
+  { at: 10, key: "session.stepChannel" },
+  { at: 20, key: "session.stepWaiters" },
+];
+
+/** Under this many minutes left, the screen stops being calm. */
+const ENDING_SOON_MIN = 15;
+
+/**
+ * My session — replaces the occupied branch of StationCard and its ProgressRing
+ * with a dedicated screen, per handoff 1d, in the "what happens next" direction.
  *
  * The screen exists because the controls that matter while you are plugged in
- * (extend, release, snooze) were buried inside one card in a grid of six.
+ * (extend, release) were buried inside one card in a grid of six. It is built
+ * around a forecast rather than a stopwatch: the axis carries the session, and
+ * under it are the exact times at which other people start hearing about it. An
+ * overrun is not a surprise if the schedule was on screen the whole time — and
+ * naming who gets told is the strongest nudge available that is also true.
  */
 export const MySession = ({ station, user, onBack }) => {
   const { t } = useI18n();
@@ -43,8 +62,20 @@ export const MySession = ({ station, user, onBack }) => {
   const leftMin     = Math.max(0, (endsAt - now) / MS_MIN);
   const overMin     = Math.max(0, (now - endsAt) / MS_MIN);
   const pct         = bookedMin > 0 ? Math.min(100, (elapsedMin / bookedMin) * 100) : 0;
+  const endingSoon  = !isOverdue && leftMin <= ENDING_SOON_MIN;
 
   const waiters = Array.isArray(waitingList) ? waitingList : [];
+  const waiterNames = waiters.map((w) => w.name).filter(Boolean);
+
+  // One accent for the whole screen, chosen by how much trouble the session is
+  // in. Sky while there is time, amber in the last quarter hour, red once it is
+  // somebody else's problem — the old screen looked identical at 90 minutes left
+  // and at 2.
+  const tone = isOverdue
+    ? { text: "text-red-600", dot: "bg-red-500", fill: "bg-red-600", track: "bg-red-100", border: "border-red-200" }
+    : endingSoon
+      ? { text: "text-amber-700", dot: "bg-amber-500", fill: "bg-amber-500", track: "bg-slate-100", border: "border-amber-200" }
+      : { text: "text-sky-700", dot: "bg-sky-500", fill: "bg-sky-500", track: "bg-slate-100", border: "border-slate-200" };
 
   // The next booking that starts after this session was due to end. Extending
   // past it would create the conflict handleScheduleBooking already rejects —
@@ -59,6 +90,7 @@ export const MySession = ({ station, user, onBack }) => {
   const brand = CAR_BRANDS.find(
     (b) => b.name.toLowerCase() === (station.userCarBrand || "").toLowerCase()
   );
+  const carColor = CAR_COLORS.find((c) => c.id === station.userCarColor);
 
   const release = async () => {
     setBusy(true);
@@ -69,36 +101,59 @@ export const MySession = ({ station, user, onBack }) => {
 
   const PRESETS = [15, 30, 60];
   const blocked = PRESETS.filter(extendConflict);
+  const presetLabel = (m) => (m === 60 ? t("card.extend60") : `+${m} min`);
+
+  // Where "now" sits on the axis. Clamped off both ends so the marker stays
+  // inside the track and legible against the caps.
+  const nowPct = Math.min(96, Math.max(4, pct));
 
   return (
-    <div className="flex flex-col gap-3 max-w-2xl">
-      {/* Title row */}
+    <div className="flex flex-col gap-3 max-w-lg">
+      {/* Title row. The queue rides up here: it is context for everything below,
+          not a footnote to the countdown. */}
       <div className="flex items-center gap-2 -ml-1">
         <button
           onClick={onBack}
           aria-label={t("session.back")}
           className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
         >
-          <ChevronLeft size={20} strokeWidth={2} />
+          <ChevronLeft size={20} strokeWidth={2} className="rtl:rotate-180" />
         </button>
-        <h2 className="text-[17px] font-bold text-slate-900">{station.name}</h2>
+        <h2 className="text-[17px] font-bold text-slate-900 flex-1 truncate">{station.name}</h2>
+        {waiters.length > 0 && (
+          <div className="flex items-center flex-shrink-0" aria-label={t("session.waitingAfter", { n: waiters.length })}>
+            {waiters.slice(0, 3).map((w, i) => (
+              <span
+                key={i}
+                title={w.name}
+                className="w-[26px] h-[26px] rounded-full grid place-items-center text-[10px]
+                           font-bold text-white ring-2 ring-[#F4F6F8] -ms-2 first:ms-0"
+                style={{ background: w.avatarColor || "#64748B" }}
+              >
+                {w.avatarEmoji || (w.name || "?").charAt(0).toUpperCase()}
+              </span>
+            ))}
+            {waiters.length > 3 && (
+              <span className="text-[11px] font-bold text-slate-500 ms-1.5">+{waiters.length - 3}</span>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ── Status ─────────────────────────────────────────────────────── */}
-      <section className={`bg-white rounded-[20px] p-5 flex flex-col gap-4 border
-                          ${isOverdue ? "border-red-200" : "border-slate-200"}`}>
-        <div className="flex items-center justify-between">
+      {/* ── The session, and what happens next ─────────────────────────────── */}
+      <section className={`flex-shrink-0 bg-white rounded-[20px] p-5 flex flex-col gap-4 border ${tone.border}`}>
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {/* The only looping animation on the screen. */}
-            <span className={`w-[7px] h-[7px] rounded-full motion-safe:animate-pulse
-                             ${isOverdue ? "bg-red-500" : "bg-sky-500"}`} />
-            <span className={`text-[11px] font-bold uppercase tracking-[0.09em]
-                             ${isOverdue ? "text-red-600" : "text-sky-700"}`}>
-              {isOverdue ? t("session.overtime") : t("session.charging")}
+            <span className={`w-[7px] h-[7px] rounded-full motion-safe:animate-pulse ${tone.dot}`} />
+            <span className={`text-[11px] font-bold uppercase tracking-[0.09em] ${tone.text}`}>
+              {isOverdue ? t("session.overtime") : endingSoon ? t("session.endingSoon") : t("session.charging")}
             </span>
           </div>
           <span className="text-xs font-semibold text-slate-500">
-            {t("session.started")} <span className="font-data">{clock(startedAt)}</span>
+            {waiters.length > 0
+              ? t("session.waitingAfter", { n: waiters.length })
+              : <>{t("session.started")} <span className="font-data">{clock(startedAt)}</span></>}
           </span>
         </div>
 
@@ -113,40 +168,71 @@ export const MySession = ({ station, user, onBack }) => {
           </span>
         </div>
 
-        <div className={`h-2 rounded-full overflow-hidden ${isOverdue ? "bg-red-100" : "bg-slate-100"}`}>
+        {/* Time axis: the session from plug-in to due-back, with now on it. The
+            same shape the overdue state needs, so one component covers both. */}
+        <div className="relative h-[42px]" aria-hidden="true">
+          <div className={`absolute inset-x-0 top-[13px] h-2 rounded-full ${tone.track}`} />
           <div
-            className={`h-full rounded-full transition-[width] duration-200
-                        ${isOverdue ? "bg-red-600" : "bg-sky-500"}`}
+            className={`absolute left-0 top-[13px] h-2 rounded-full transition-[width] duration-200 ${tone.fill}`}
             style={{ width: `${isOverdue ? 100 : pct}%` }}
           />
-        </div>
-
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-500">
-            {t("session.ends")} <span className="font-data font-bold text-slate-900">{clock(endsAt)}</span>
-          </span>
-          {waiters.length > 0 && (
-            <span className="font-semibold text-amber-700">
-              {t("session.waitingAfter", { n: waiters.length })}
-            </span>
+          {!isOverdue && (
+            <span
+              className="absolute top-[6px] w-[3px] h-[22px] rounded-sm bg-slate-900"
+              style={{ insetInlineStart: `${nowPct}%` }}
+            />
           )}
+          <span className="absolute top-[28px] start-0 font-data text-[9px] font-bold text-slate-400">
+            {clock(startedAt)}
+          </span>
+          <span className={`absolute top-[28px] end-0 font-data text-[9px] font-bold
+                            ${isOverdue ? "text-red-600" : "text-slate-400"}`}>
+            {clock(endsAt)}
+          </span>
         </div>
 
-        {/* Make the escalation ladder legible before it fires. */}
-        {isOverdue && (
-          <p className="text-xs font-medium text-slate-500 border-t border-slate-100 pt-3">
-            {overMin < 20
-              ? t("session.escalationPending")
-              : t("session.escalationSent")}
+        <div className="border-t border-[#EEF2F6] pt-3.5 flex flex-col gap-2">
+          {/* Once every rung has fired, the heading is describing the past. */}
+          <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-slate-400">
+            {now >= endsAt + LADDER[LADDER.length - 1].at * MS_MIN
+              ? t("session.alreadySent")
+              : isOverdue ? t("session.whatHappensNow") : t("session.ifNotBack")}
           </p>
-        )}
+          {LADDER.map(({ at, key }) => {
+            const when = endsAt + at * MS_MIN;
+            const done = now >= when;
+            return (
+              <div key={at} className="flex items-center gap-2.5">
+                <span className={`w-[7px] h-[7px] rounded-sm flex-shrink-0
+                                  ${done ? "bg-red-600" : at === 0 ? "bg-amber-500" : "bg-red-500"}
+                                  ${done ? "" : "opacity-60"}`} />
+                <span className={`font-data text-xs font-bold w-[62px] flex-shrink-0 whitespace-nowrap
+                                  ${done ? "text-red-600" : "text-slate-900"}`}>
+                  {clock(when)}
+                </span>
+                <span className={`text-xs font-medium ${done ? "text-slate-400 line-through" : "text-slate-500"}`}>
+                  {t(key, {
+                    names: waiterNames.length
+                      ? waiterNames.slice(0, 2).join(t("session.and"))
+                      : t("session.everyoneWaiting"),
+                  })}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
-      {/* ── Extend ─────────────────────────────────────────────────────── */}
-      <section className="bg-white rounded-[20px] p-5 flex flex-col gap-3 border border-slate-200">
-        <span className="text-[11px] font-bold uppercase tracking-[0.09em] text-slate-400">
-          {t("session.needLonger")}
-        </span>
+      {/* ── Extend ─────────────────────────────────────────────────────────── */}
+      <section className="flex-shrink-0 bg-white rounded-[16px] px-4 py-3.5 flex flex-col gap-2.5
+                          border border-slate-200">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[11px] font-bold uppercase tracking-[0.09em] text-slate-400">
+            {t("session.needLonger")}
+          </span>
+          {/* Says what extending actually does to the schedule above it. */}
+          <span className="text-[11px] font-semibold text-slate-500">{t("session.extendMoves")}</span>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {PRESETS.map((m) => {
             const off = extendConflict(m);
@@ -155,22 +241,22 @@ export const MySession = ({ station, user, onBack }) => {
                 key={m}
                 disabled={off}
                 onClick={() => handleExtendSession(m)}
-                className={`h-11 rounded-xl text-sm font-bold border transition-colors
+                className={`h-[38px] rounded-[10px] text-[12.5px] font-bold border transition-colors
                             active:translate-y-px ${
                   off
-                    ? "border-slate-200 text-slate-400 cursor-not-allowed bg-white"
+                    ? "border-slate-200 text-slate-300 cursor-not-allowed bg-white"
                     : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
                 }`}
               >
-                {m === 60 ? t("card.extend60") : `+${m} min`}
+                {presetLabel(m)}
               </button>
             );
           })}
         </div>
         {blocked.length > 0 && nextBooking && (
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-[11.5px] font-medium text-slate-500 leading-relaxed">
             {t("session.extendConflict", {
-              preset: blocked[0] === 60 ? t("card.extend60") : `+${blocked[0]} min`,
+              preset: presetLabel(blocked[0]),
               name: nextBooking.user,
               time: clock(nextBooking.start),
             })}
@@ -178,11 +264,12 @@ export const MySession = ({ station, user, onBack }) => {
         )}
       </section>
 
-      {/* ── Car ────────────────────────────────────────────────────────── */}
+      {/* ── Car ────────────────────────────────────────────────────────────── */}
       {(brand || station.userCar) && (
-        <section className="bg-white rounded-[20px] p-4 flex items-center gap-3 border border-slate-200">
+        <section className="flex-shrink-0 bg-white rounded-[16px] px-4 py-3.5 flex items-center gap-3
+                            border border-slate-200">
           <div
-            className="w-[38px] h-[38px] rounded-full grid place-items-center flex-shrink-0"
+            className="w-[36px] h-[36px] rounded-full grid place-items-center flex-shrink-0"
             style={{ background: brand?.bg || "#E2E8F0" }}
           >
             {brand
@@ -194,16 +281,21 @@ export const MySession = ({ station, user, onBack }) => {
             <p className="text-sm font-bold text-slate-900 truncate">
               {[station.userCarBrand, station.userCar].filter(Boolean).join(" ")}
             </p>
+            <p className="text-xs font-medium text-slate-500 truncate">
+              {carColor
+                ? `${carColor.label} · ${t("session.defaultCar")}`
+                : t("session.defaultCar")}
+            </p>
           </div>
         </section>
       )}
 
-      {/* ── Release ────────────────────────────────────────────────────── */}
+      {/* ── Release ────────────────────────────────────────────────────────── */}
       {/* Wording describes the physical act, not the database write. */}
       <button
         onClick={release}
         disabled={busy}
-        className="h-[52px] rounded-[14px] bg-red-50 border border-red-200 text-red-600
+        className="flex-shrink-0 h-[52px] rounded-[14px] bg-red-50 border border-red-200 text-red-600
                    text-[15px] font-bold hover:bg-red-100 disabled:opacity-60
                    transition-colors active:translate-y-px"
       >

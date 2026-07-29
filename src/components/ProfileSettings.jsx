@@ -113,7 +113,7 @@ export const CAR_BRANDS = [
   },
 ];
 
-const CAR_COLORS = [
+export const CAR_COLORS = [
   { id: 'white',   hex: '#FFFFFF', label: 'White'  },
   { id: 'black',   hex: '#1C1C1E', label: 'Black'  },
   { id: 'gray',    hex: '#6B7280', label: 'Gray'   },
