@@ -14,6 +14,7 @@ import { CAR_BRANDS } from "./ProfileSettings";
 const IconClock = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>);
 const IconUser = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>);
 const IconCalendar = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>);
+const IconWrench = ({ className }) => (<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>);
 
 const StationCard = ({ station, user, avgSessionMin = 60 }) => {
   const { t } = useI18n();
@@ -111,16 +112,25 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
     ? remainingMin + queueAheadOfMe * avgSessionMin
     : queueAheadOfMe * avgSessionMin;
 
+  const isMaintenance = status === "Maintenance";
+
+  // Next booking that has not started yet. Used to warn before someone starts
+  // a long session on a station that is spoken for shortly.
+  const nextBooking = upcomingBookings.find((b) => b.start > Date.now());
+  const nextBookingIn = nextBooking ? Math.round((nextBooking.start - Date.now()) / 60_000) : null;
+
   // Status Colors (Vibrant on White)
   const statusColor =
     status === "Free" ? "text-emerald-600" :
       status === "Occupied" ? "text-red-600" :
-        status === "Booking" ? "text-blue-600" : "text-slate-500";
+        status === "Booking" ? "text-blue-600" :
+          isMaintenance ? "text-amber-600" : "text-slate-500";
 
   const statusDot =
     status === "Free" ? "bg-emerald-500 shadow-emerald-500/50" :
       status === "Occupied" ? "bg-red-500 shadow-red-500/50" :
-        status === "Booking" ? "bg-blue-500 shadow-blue-500/50" : "bg-slate-400";
+        status === "Booking" ? "bg-blue-500 shadow-blue-500/50" :
+          isMaintenance ? "bg-amber-500 shadow-amber-500/50" : "bg-slate-400";
 
   return (
     <div className="h-full perspective-1000 group/3d"> {/* 3D Container */}
@@ -223,6 +233,16 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <div className="text-lg font-bold text-slate-800">Booked by {booking.user}</div>
               <div className="text-sm text-slate-500 mt-1 font-medium">Until {new Date(booking.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
             </div>
+          ) : isMaintenance ? (
+            /* Out of service. Previously fell through to the "Free" branch and
+               offered Start Charging on a station flagged as broken. */
+            <div className="text-center">
+              <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
+                <IconWrench className="w-8 h-8" />
+              </div>
+              <div className="text-lg font-bold text-slate-800">{t("card.outOfService")}</div>
+              <div className="text-xs text-amber-600 font-semibold mt-1">{t("card.maintenanceNote")}</div>
+            </div>
           ) : reservedForOther ? (
             <div className="text-center">
               <div className="bg-amber-50 p-4 rounded-full inline-flex mb-3 text-amber-600 shadow-sm">
@@ -246,6 +266,19 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               <p className="text-xs text-slate-400 mt-2 font-medium">
                 {reservedForMe ? t("card.yourTurn") : t("card.available")}
               </p>
+              {/* A station can be Free now and booked shortly. Without this you
+                  could start a 4h session on a charger someone reserved for
+                  40 minutes' time and only find out from the conflict. */}
+              {nextBooking && (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
+                  <IconCalendar className="w-3.5 h-3.5" />
+                  {t("card.bookedIn", {
+                    name: nextBooking.user,
+                    time: new Date(nextBooking.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                    mins: nextBookingIn,
+                  })}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -253,7 +286,9 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
         {/* Footer / Actions */}
         <div className="mt-auto space-y-3 w-full">
 
-          {/* Universal Waitlist Section */}
+          {/* Waitlist. Hidden while out of service - queueing for a charger
+              nobody can use just strands people in a line that will not move. */}
+          {!isMaintenance && (
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
             <div className="flex justify-between items-center mb-2">
               <div className="flex items-center gap-2">
@@ -356,6 +391,7 @@ const StationCard = ({ station, user, avgSessionMin = 60 }) => {
               </div>
             )}
           </div>
+          )}
 
           {/* Action Buttons Grid */}
           <div className="grid grid-cols-2 gap-2">

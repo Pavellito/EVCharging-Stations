@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { collection, onSnapshot, doc, setDoc, getDocs, getDoc, updateDoc, query, where, orderBy, limit } from "firebase/firestore";
+import { isDemoMode, demoStations } from "./devFixtures";
 import { db } from "./firebase";
 import { initPush } from "./pushClient";
 import StationCard from "./components/StationCard";
@@ -73,6 +74,12 @@ const App = () => {
 
   // ── Real-time station feed ───────────────────────────────────────────────
   useEffect(() => {
+    // Dev-only: ?demo=1 renders fixture stations covering every card state,
+    // so UI work does not need a dev server pointed at production Firestore.
+    if (isDemoMode()) {
+      setStations(demoStations());
+      return;
+    }
     const unsub = onSnapshot(collection(db, "stations"), (snap) => {
       setStations(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });

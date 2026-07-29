@@ -1,0 +1,89 @@
+/**
+ * Dev-only station fixtures.
+ *
+ * Renders every card state at once so UI work does not require pointing a dev
+ * server at the production Firestore — where clicking "Start Charging" would
+ * occupy a real station and notify the whole team.
+ *
+ * Enabled by `?demo=1` on localhost only. Guarded by import.meta.env.DEV so
+ * the whole module is tree-shaken out of production builds.
+ *
+ *   npm start  ->  http://localhost:5173/?demo=1
+ */
+const MIN = 60_000;
+
+export const isDemoMode = () =>
+  import.meta.env.DEV && new URLSearchParams(window.location.search).has("demo");
+
+export const demoStations = () => {
+  const now = Date.now();
+  return [
+    {
+      id: "demo-free",
+      name: "Station 1 - Lobby",
+      status: "Free",
+      waitingList: [],
+      bookings: [],
+    },
+    {
+      id: "demo-charging",
+      name: "Station 2 - Level -1",
+      status: "Occupied",
+      user: "Dudi",
+      userCar: "Model 3",
+      userCarBrand: "Tesla",
+      userAvatarEmoji: "🚗",
+      userAvatarColor: "#3b82f6",
+      timestamp: now - 45 * MIN,
+      duration: 120,
+      waitingList: [],
+      bookings: [],
+    },
+    {
+      id: "demo-overdue",
+      name: "Station 3 - Level -1",
+      status: "Occupied",
+      user: "Shadi",
+      userCar: "Atto 3",
+      userCarBrand: "BYD",
+      userAvatarEmoji: "⚡",
+      userAvatarColor: "#f59e0b",
+      timestamp: now - 190 * MIN,
+      duration: 120,          // 70 min overdue -> escalation tier 3
+      escalationLevel: 3,
+      waitingList: [
+        { name: "Emanuel", joinedAt: now - 30 * MIN, notifiedAt: now - 2 * MIN, confirmed: false },
+        { name: "Yaniv",   joinedAt: now - 12 * MIN },
+      ],
+      bookings: [],
+    },
+    {
+      id: "demo-queue",
+      name: "Station 4 - Visitors",
+      status: "Occupied",
+      user: "Emanuel",
+      userCar: "Ioniq 5",
+      userCarBrand: "Hyundai",
+      timestamp: now - 112 * MIN,
+      duration: 120,          // 8 min left -> "coming soon" window
+      waitingList: [{ name: "Yaniv", joinedAt: now - 5 * MIN }],
+      bookings: [],
+    },
+    {
+      id: "demo-booked",
+      name: "Station 5 - Roof",
+      status: "Free",
+      waitingList: [],
+      bookings: [
+        { id: "b1", user: "Yaniv", start: now + 40 * MIN, end: now + 160 * MIN, createdAt: now },
+      ],
+    },
+    {
+      id: "demo-maintenance",
+      name: "Station 6 - Garage",
+      status: "Maintenance",
+      waitingList: [],
+      bookings: [],
+    },
+  ];
+};

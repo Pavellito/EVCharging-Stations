@@ -208,6 +208,9 @@ const DICTS = {
     "confirm.yes":          "Yes",
     "confirm.no":           "No",
     "ok.bookingCancelled":  "Booking cancelled.",
+    "card.outOfService":    "Out of service",
+    "card.maintenanceNote": "Reported for maintenance",
+    "card.bookedIn":        "Booked by {name} at {time} · in {mins} min",
   },
   he: {
     "app.title":            "EV Charging",
@@ -416,6 +419,9 @@ const DICTS = {
     "confirm.yes":          "כן",
     "confirm.no":           "לא",
     "ok.bookingCancelled":  "ההזמנה בוטלה.",
+    "card.outOfService":    "מחוץ לשירות",
+    "card.maintenanceNote": "דווח לתחזוקה",
+    "card.bookedIn":        "מוזמן ע\"י {name} בשעה {time} · בעוד {mins} דק'",
   },
 };
 
