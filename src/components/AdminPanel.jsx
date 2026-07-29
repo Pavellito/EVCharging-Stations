@@ -5,6 +5,7 @@ import { db } from "../firebase";
 import { toast } from "sonner";
 import { useI18n } from "../i18n";
 import { mergeUsers, groupDuplicates } from "../utils/userMerge";
+import { writeInboxItem } from "../utils/inbox";
 
 const TAB_IDS = ["Stations", "Broadcast", "Add Station", "Users"];
 
@@ -199,6 +200,51 @@ export const AdminPanel = ({ isOpen, onClose }) => {
       await refreshUsers();
     } catch (e) {
       toast.error(t("users.mergeFailed", { err: e.message || String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * Ask the people who have notifications off to turn them on.
+   *
+   * Deliberately not a push. Push needs a token, a token needs permission, and
+   * these are exactly the people who have not granted it — a push to them is
+   * delivered nowhere. So this reaches them by the two channels that do not
+   * depend on the app: a Teams DM to everyone whose email we hold, and an inbox
+   * row waiting for whenever they next open EV Charging. Anyone with no email on
+   * file cannot be reached individually at all; the count says so rather than
+   * quietly dropping them.
+   */
+  const askToEnablePush = async () => {
+    const targets = users.filter((u) => u.tokenCount === 0);
+    if (targets.length === 0) return toast.success(t("push.askNoneNeeded"));
+
+    const withEmail = targets.filter((u) => u.email);
+    if (!window.confirm(t("push.askConfirm", { n: targets.length, dm: withEmail.length }))) return;
+
+    setBusy(true);
+    // Copy stays English: Teams strips non-ASCII, and we do not know which
+    // language the recipient reads. Same convention as every other notification.
+    const title = "EV Charging notifications are off";
+    const body  = "You will not hear when a charger frees up, when it is your turn, or when your slot runs out. Open EV Charging, go to Me, and press Turn on next to Push. On iPhone, add the app to your Home Screen first.";
+    let dmSent = 0;
+    try {
+      await Promise.all(targets.map(async (u) => {
+        await writeInboxItem({ userName: u.name, type: "enable-push", title, body });
+        if (!u.email) return;
+        const res = await fetch("/.netlify/functions/send-teams-dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: u.email, title, message: body }),
+        });
+        if (res.ok) dmSent++;
+      }));
+      toast.success(t("push.askSent", {
+        inbox: targets.length, dm: dmSent, noEmail: targets.length - withEmail.length,
+      }));
+    } catch (e) {
+      toast.error(t("push.askFailed", { err: e.message || String(e) }));
     } finally {
       setBusy(false);
     }
@@ -429,6 +475,30 @@ export const AdminPanel = ({ isOpen, onClose }) => {
                     {t("users.totalCount", { n: users.length })}
                     {dupes.length > 0 ? ` · ${t("users.dupesFound", { n: dupes.length })}` : ""}
                   </p>
+
+                  {/* Push cannot be used to ask for push — see askToEnablePush. */}
+                  {(() => {
+                    const off = users.filter((u) => u.tokenCount === 0).length;
+                    if (off === 0) return null;
+                    return (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                        <p className="text-xs font-bold text-amber-800">
+                          {t("push.askHeader", { n: off, total: users.length })}
+                        </p>
+                        <p className="text-[11px] font-medium text-amber-700 leading-relaxed">
+                          {t("push.askExplain")}
+                        </p>
+                        <button
+                          onClick={askToEnablePush}
+                          disabled={busy}
+                          className="w-full py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50
+                                     text-white rounded-lg text-xs font-bold transition-colors"
+                        >
+                          {t("push.askBtn", { n: off })}
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   {dupes.length > 0 && (
                     <div>

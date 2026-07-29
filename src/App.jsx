@@ -55,7 +55,7 @@ const App = () => {
   const demoNotifs = isDemoMode() ? demoNotifications() : null;
   const notifications = demoNotifs ?? live.notifications;
   const unreadCount   = demoNotifs ? demoNotifs.filter((n) => !n.readAt).length : live.unreadCount;
-  const { markAllRead, markRead } = live;
+  const { markAllRead, markRead, clearAll } = live;
 
   // ── Bootstrap user from localStorage ────────────────────────────────────
   useEffect(() => {
@@ -379,6 +379,7 @@ const App = () => {
             notifications, unreadCount,
             onMarkAllRead: markAllRead,
             onMarkRead: markRead,
+            onClearAll: clearAll,
           };
           // Only wire the release/snooze actions when there is a session they
           // could actually act on.

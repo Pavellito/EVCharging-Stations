@@ -1,5 +1,6 @@
 import React from "react";
-import { AlertCircle, Zap, Calendar, Check, X } from "lucide-react";
+import { AlertCircle, Zap, Calendar, Check, X, Bell } from "lucide-react";
+import { toast } from "sonner";
 import { useI18n } from "../i18n";
 import { useStationLogic } from "../hooks/useStationLogic";
 
@@ -26,6 +27,7 @@ const TYPE_STYLE = {
   "booking-cancelled": { Icon: X,           tile: "bg-slate-100 text-slate-500",   dot: "bg-slate-400" },
   "booking-expired":   { Icon: X,           tile: "bg-slate-100 text-slate-500",   dot: "bg-slate-400" },
   "station-occupied":  { Icon: Check,       tile: "bg-slate-100 text-slate-500",   dot: "bg-slate-400" },
+  "enable-push":       { Icon: Bell,        tile: "bg-amber-50 text-amber-700",    dot: "bg-amber-500" },
 };
 const FALLBACK = { Icon: Check, tile: "bg-slate-100 text-slate-500", dot: "bg-slate-400" };
 
@@ -57,19 +59,48 @@ const groupByDay = (items, t, lang) => {
     }));
 };
 
-export const Inbox = ({ notifications = [], unreadCount = 0, onMarkAllRead, onMarkRead, actions }) => {
+export const Inbox = ({ notifications = [], unreadCount = 0, onMarkAllRead, onMarkRead, onClearAll, actions }) => {
   const { t, lang } = useI18n();
   const groups = groupByDay(notifications, t, lang);
 
+  /**
+   * Clearing is destructive and unrecoverable, so it asks first — as an action
+   * toast, not a window.confirm, matching the rest of the app.
+   */
+  const confirmClear = () => {
+    toast(t("notif.clearConfirm"), {
+      action: {
+        label: t("confirm.yes"),
+        onClick: async () => {
+          const n = await onClearAll?.();
+          toast.success(t("notif.cleared", { n: n ?? 0 }));
+        },
+      },
+      cancel: { label: t("confirm.no"), onClick: () => {} },
+    });
+  };
+
   return (
     <div className="flex flex-col gap-4 max-w-2xl">
-      {unreadCount > 0 && (
-        <button
-          onClick={onMarkAllRead}
-          className="self-start text-xs font-bold text-sky-600 hover:text-sky-700 -mt-2"
-        >
-          {t("notif.markAllRead")}
-        </button>
+      {notifications.length > 0 && (
+        <div className="flex items-center gap-4 -mt-2">
+          {unreadCount > 0 && (
+            <button
+              onClick={onMarkAllRead}
+              className="text-xs font-bold text-sky-600 hover:text-sky-700"
+            >
+              {t("notif.markAllRead")}
+            </button>
+          )}
+          {/* Reading a hundred duplicate rows does not make them go away, so
+              this is a separate action rather than a stronger mark-all-read. */}
+          <button
+            onClick={confirmClear}
+            className="text-xs font-bold text-slate-500 hover:text-red-600 transition-colors"
+          >
+            {t("notif.clearAll")}
+          </button>
+        </div>
       )}
 
       {groups.length === 0 && (
