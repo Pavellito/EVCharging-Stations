@@ -17,6 +17,9 @@ export const notifyTeams = async (e) => {
     typeof window !== "undefined" ? window.location.origin : undefined
   );
 
+  // Returns whether it actually posted. Most callers fire and forget — a failed
+  // channel post must not break a charging session — but a caller that reports
+  // "posted to the channel" back to a person needs to know if that is true.
   try {
     const res = await fetch('/.netlify/functions/send-teams', {
       method: 'POST',
@@ -24,8 +27,10 @@ export const notifyTeams = async (e) => {
       body: JSON.stringify(body),
     });
     if (!res.ok) console.warn('Teams webhook failed:', res.status, await res.text());
+    return res.ok;
   } catch (err) {
     console.error('Teams notification error:', err);
+    return false;
   }
 };
 

@@ -211,11 +211,14 @@ export const AdminPanel = ({ isOpen, onClose }) => {
    *
    * Deliberately not a push. Push needs a token, a token needs permission, and
    * these are exactly the people who have not granted it — a push to them is
-   * delivered nowhere. So this reaches them by the two channels that do not
-   * depend on the app: a Teams DM to everyone whose email we hold, and an inbox
-   * row waiting for whenever they next open EV Charging. Anyone with no email on
-   * file cannot be reached individually at all; the count says so rather than
-   * quietly dropping them.
+   * delivered nowhere. So it uses the three routes that do not depend on the app:
+   * one post to the Teams channel, a DM to everyone whose email we hold, and an
+   * inbox row waiting for whenever they next open EV Charging.
+   *
+   * Someone with no email on file can only be reached by that channel post, and
+   * the result toast reports each count separately — including whether the
+   * channel post actually landed — rather than announcing a success it has not
+   * checked.
    */
   const askToEnablePush = async () => {
     const targets = users.filter((u) => u.tokenCount === 0);
@@ -233,7 +236,7 @@ export const AdminPanel = ({ isOpen, onClose }) => {
     try {
       // One channel post as well. It is the only thing that reaches the people
       // with no email on file, and it is where this kind of ask belongs anyway.
-      await notifyTeams({
+      const posted = await notifyTeams({
         event: "announcement",
         message: "EV Charging notifications are off for some of you. Open EV Charging, go to Me, and press Turn on next to Push - that is the only place the browser can ask. On iPhone, add the app to your Home Screen first.",
       });
@@ -248,9 +251,13 @@ export const AdminPanel = ({ isOpen, onClose }) => {
         });
         if (res.ok) dmSent++;
       }));
-      toast.success(t("push.askSent", {
+      const counts = {
         inbox: targets.length, dm: dmSent, noEmail: targets.length - withEmail.length,
-      }));
+      };
+      // notifyTeams swallows its own errors so a failed post cannot break a
+      // charging session; it reports back instead, and so do we.
+      if (posted) toast.success(t("push.askSent", counts));
+      else toast.warning(t("push.askSentNoChannel", counts));
     } catch (e) {
       toast.error(t("push.askFailed", { err: e.message || String(e) }));
     } finally {
