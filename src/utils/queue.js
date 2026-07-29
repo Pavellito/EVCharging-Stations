@@ -1,32 +1,13 @@
 /**
- * Timeline maths for the 1b home screen.
+ * Queue maths for the home screen.
  *
- * Everything here is pure and takes `now` as an argument, so the projection can
- * be checked without a browser or a Firestore. No new Firestore shape: this
- * derives entirely from what the station documents already carry — `timestamp`,
- * `duration`, `waitingList` and `bookings`.
+ * Everything here is pure and takes `now` as an argument, so a projection can be
+ * checked without a browser or a Firestore — see checks/check-queue.mjs. No new
+ * Firestore shape: this derives entirely from what the station documents already
+ * carry — `timestamp`, `duration`, `waitingList` and `bookings`.
  */
 
-const MIN  = 60_000;
-const HOUR = 60 * MIN;
-
-export const WINDOW_HOURS = 4;
-
-/**
- * The visible window: the current hour, plus the next three. Snapping to the
- * hour is what lets the axis print whole hours (14:00 15:00 16:00 17:00)
- * instead of "14:23" and three offsets from it.
- */
-export const windowFor = (now = Date.now()) => {
-  const d = new Date(now);
-  d.setMinutes(0, 0, 0);
-  const start = d.getTime();
-  return { start, end: start + WINDOW_HOURS * HOUR };
-};
-
-/** The hour marks along the axis, as timestamps. One per WINDOW_HOURS. */
-export const hourMarks = (windowStart) =>
-  Array.from({ length: WINDOW_HOURS }, (_, i) => windowStart + i * HOUR);
+const MIN = 60_000;
 
 export const sessionEndMs = (station) =>
   station?.timestamp && station?.duration
@@ -74,68 +55,6 @@ export const myEtaMs = (station, userName, avgSessionMin, now = Date.now()) => {
     ? Math.max(now, sessionEndMs(station) ?? now)
     : now;
   return base + queueAhead(station, userName) * avgSessionMin * MIN;
-};
-
-/**
- * Merge the live session, the queue projection and the bookings into
- * `{ type, startPct, widthPct }` percentages of the window.
- *
- * Types map to one colour each: in-use sky, overdue red, queue slate, you sky
- * with a ring, booked indigo, out-of-service a hatch over the whole lane. Free
- * is not a segment — it is the track showing through.
- */
-export const timelineSegments = (station, {
-  userName, avgSessionMin = 60, now = Date.now(), windowStart, windowEnd,
-} = {}) => {
-  const w = windowStart === undefined ? windowFor(now) : { start: windowStart, end: windowEnd };
-  const span = w.end - w.start;
-  const out = [];
-
-  // Sub-half-percent slivers are under a pixel wide on a 390pt screen. Dropping
-  // them is honest; widening them to a visible minimum would not be.
-  const push = (type, from, to, extra) => {
-    const a = Math.max(from, w.start);
-    const b = Math.min(to, w.end);
-    if (b <= a) return;
-    const widthPct = ((b - a) / span) * 100;
-    if (widthPct < 0.5) return;
-    out.push({ type, startPct: ((a - w.start) / span) * 100, widthPct, ...extra });
-  };
-
-  if (station?.status === "Maintenance") {
-    return [{ type: "oos", startPct: 0, widthPct: 100 }];
-  }
-
-  const list = Array.isArray(station?.waitingList) ? station.waitingList : [];
-  const end  = sessionEndMs(station);
-  let cursor = now;
-
-  if (station?.status === "Occupied" && end) {
-    // The whole booked session is in use, including the part still to come.
-    push("in-use", station.timestamp, end, { name: station.user });
-    if (now > end) push("overdue", end, now, { name: station.user });
-    cursor = Math.max(now, end);
-  }
-
-  // Queue projection. Sequential from the moment the station frees, one average
-  // session each. Speculative by nature, which is why the lane's own footnote
-  // says grey is the queue rather than a booking.
-  for (const entry of list) {
-    if (cursor >= w.end) break;
-    const slotEnd = cursor + avgSessionMin * MIN;
-    const mine = entry.name === userName;
-    push(mine ? "you" : "queue", cursor, slotEnd, { name: entry.name });
-    cursor = slotEnd;
-  }
-
-  // Bookings last, so they paint over a speculative projection rather than
-  // under it: a booking is a commitment, the projection is a guess.
-  for (const b of Array.isArray(station?.bookings) ? station.bookings : []) {
-    if (!b?.start || !b?.end) continue;
-    push("booked", b.start, b.end, { name: b.user });
-  }
-
-  return out;
 };
 
 /**

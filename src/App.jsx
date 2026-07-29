@@ -34,6 +34,7 @@ const App = () => {
   const [tab,            setTab]            = useState(TABS.NOW);
   const [showAdmin,      setShowAdmin]      = useState(false);
   const [showProfile,    setShowProfile]    = useState(false);
+  const [autoStartId,    setAutoStartId]    = useState(null);
   const [broadcast,      setBroadcast]      = useState("");
   const [formData,       setFormData]       = useState({ name: "" });
   const [avgSessionMin,  setAvgSessionMin]  = useState(60); // rolling avg for wait predictions
@@ -225,6 +226,17 @@ const App = () => {
   // screen renders one answer instead of six cards.
   const myPlace = useMyPlace(stations, user?.name, avgSessionMin);
 
+  /**
+   * Start a session from Home. Rather than duplicating the start path — which
+   * carries the confirmed-turn and active-booking guards, the car lookup and the
+   * waitlist pop — this hands off to the station's own card on Chargers and asks
+   * it to open its duration picker. One implementation of starting a session.
+   */
+  const startAt = (station) => {
+    setAutoStartId(station.id);
+    setTab(TABS.CHARGERS);
+  };
+
   const freeCount     = stations.filter((s) => s.status === "Free").length;
   const occupiedCount = stations.filter((s) => s.status === "Occupied").length;
 
@@ -345,7 +357,14 @@ const App = () => {
               // height and collapsing the quiet ones buys nothing.
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
                 {stations.map((station) => (
-                  <StationCard key={station.id} station={station} user={user} avgSessionMin={avgSessionMin} />
+                  <StationCard
+                    key={station.id}
+                    station={station}
+                    user={user}
+                    avgSessionMin={avgSessionMin}
+                    autoStart={autoStartId === station.id}
+                    onAutoStartConsumed={() => setAutoStartId(null)}
+                  />
                 ))}
               </div>
             )}
@@ -404,7 +423,8 @@ const App = () => {
               user={user}
               avgSessionMin={avgSessionMin}
               myPlace={myPlace}
-              onBook={() => setTab(TABS.CHARGERS)}
+              onSeeAll={() => setTab(TABS.CHARGERS)}
+              onStartAt={startAt}
             />
           )
         )}

@@ -10,8 +10,8 @@
     "lint": "eslint src --ext .js,.jsx,.ts,.tsx --report-unused-disable-directives",
     "typecheck": "tsc --noEmit",
     "check:i18n": "node checks/check-i18n.mjs",
-    "check:timeline": "node checks/check-timeline.mjs",
-    "check": "npm run check:i18n && npm run check:timeline"
+    "check": "npm run check:i18n && npm run check:queue",
+    "check:queue": "node checks/check-queue.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.1.2",

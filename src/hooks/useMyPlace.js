@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { bestPlace } from "../utils/timeline";
+import { bestPlace } from "../utils/queue";
 
 /**
  * Where the signed-in user is in a queue — across every station, so the home
