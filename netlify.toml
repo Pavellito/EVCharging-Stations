@@ -12,20 +12,29 @@
   node_bundler = "esbuild"
 
 # ── Scheduled functions (Netlify Cron) ────────────────────────────────────
-# Expire old bookings + auto-free stuck stations every minute
+# Crons are UTC. Israel is UTC+3 (IDT, summer) / UTC+2 (IST, winter), so the
+# local times noted below shift an hour in winter. Day-of-week 0-4 = Sun-Thu =
+# the Israel work week.
+#
+# Each cron here MUST stay identical to the schedule() wrapper inside the
+# function file. Declaring different values in the two places is ambiguous.
+
+# Expire old bookings + auto-free stuck stations.
+# Every 2 min, 05:00-16:59 UTC (08:00-19:59 IDT), Sun-Thu — the hours the
+# stations are actually in use. Was "* * * * *" (every minute, 24/7), which
+# spent ~69% of the monthly function quota running overnight and at weekends.
 [functions.expire-bookings]
-  schedule = "* * * * *"
+  schedule = "*/2 5-16 * * 0-4"
 
-# "Coming soon" warnings + overdue reminders/escalation every minute.
-# Was a client-side setInterval; moved server-side so it fires once per event
-# instead of once per open browser, and still works when nobody has the app open.
+# "Coming soon" warnings + overdue reminders/escalation. Same window as above.
 [functions.check-sessions]
-  schedule = "* * * * *"
+  schedule = "*/2 5-16 * * 0-4"
 
-# Clean up stale FCM tokens every day at 3 AM UTC
+# Clean up stale FCM tokens every day at 3 AM UTC.
 [functions.cleanup-tokens]
   schedule = "0 3 * * *"
 
-# Release all stations to Free every day at 18:00 Israel time (15:00 UTC = 18:00 IDT)
-[functions.daily-reset]
-  schedule = "0 15 * * *"
+# daily-reset is deliberately NOT scheduled here. It is a plain HTTP function
+# invoked by .github/workflows/cron.yml (14:00/14:20/14:40 UTC = 17:00 IDT,
+# Sun-Thu). Netlify rejects HTTP calls to a *scheduled* function with 403, so
+# giving it a schedule here made every GitHub Actions reset run fail with 403.

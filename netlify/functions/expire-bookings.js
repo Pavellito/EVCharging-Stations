@@ -1,7 +1,7 @@
 /**
- * expire-bookings — Netlify scheduled function (runs every minute).
+ * expire-bookings — Netlify scheduled function (every 2 min, 08:00-19:59 IDT, Sun-Thu).
  * Clears bookings whose bookingEnd time has passed.
- * Configure in netlify.toml with schedule = "* * * * *"
+ * Configure in netlify.toml with schedule = "*/2 5-16 * * 0-4" (keep both in sync)
  */
 const { schedule } = require("@netlify/functions");
 const admin = require("firebase-admin");
@@ -18,7 +18,7 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-exports.handler = schedule("* * * * *", async () => {
+exports.handler = schedule("*/2 5-16 * * 0-4", async () => {
   const now         = Date.now();
   const stationsRef = db.collection("stations");
   const snapshot    = await stationsRef.get();
@@ -78,3 +78,4 @@ exports.handler = schedule("* * * * *", async () => {
 
   return { statusCode: 200, body: JSON.stringify({ expired: expiredCount }) };
 });
+

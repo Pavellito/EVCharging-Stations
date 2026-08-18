@@ -1,5 +1,5 @@
 /**
- * check-sessions — Netlify scheduled function (every minute).
+ * check-sessions — Netlify scheduled function (every 2 min, 08:00-19:59 IDT, Sun-Thu).
  *
  * Sends "coming soon" warnings and overdue reminders/escalations. Previously
  * this ran client-side in a 1-second interval per station card per open
@@ -23,4 +23,5 @@ const run = async () => {
 };
 
 // Netlify invokes the scheduled export; the manual POST path shares the same body.
-exports.handler = schedule("* * * * *", run);
+exports.handler = schedule("*/2 5-16 * * 0-4", run);
+
