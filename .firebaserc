@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "ev-charging-database"
+    "default": "your-firebase-project-id"
   },
   "features": {
     "functionsV2": false

@@ -57,8 +57,8 @@ exports.handler = async (event) => {
       webpush: {
         headers: { Urgency: "high" },
         notification: {
-          icon: "/logo.jpeg",
-          badge: "/logo.jpeg",
+          icon: "/logo.png",
+          badge: "/logo.png",
           requireInteraction: true,
         },
         fcmOptions: clickUrl ? { link: clickUrl } : undefined,

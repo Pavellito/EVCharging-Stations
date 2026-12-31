@@ -391,7 +391,7 @@ truth (`70 min over`, not "over an hour").
 
 ## Assets
 
-- `public/logo.jpeg` — unchanged.
+- `public/logo.png` — unchanged.
 - `public/logos/*` — unchanged; the prototype uses `tesla.svg`, `hyundai.png`, `mercedes.png`,
   `geely.svg`, copied into `assets/logos/` in this bundle purely so the HTML renders.
 - Icons: **Lucide**, stroke 2, round caps, 17–20px. Names used: `zap`, `list`, `bell`, `user`,

@@ -62,7 +62,7 @@ async function sendToUser(userName, title, body) {
     notification: { title, body },
     webpush: {
       headers: { Urgency: "high" },
-      notification: { icon: "/logo.jpeg", badge: "/logo.jpeg" },
+      notification: { icon: "/logo.png", badge: "/logo.png" },
     },
     data: { kind: "daily-digest" },
   };

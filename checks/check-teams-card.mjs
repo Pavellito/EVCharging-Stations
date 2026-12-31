@@ -33,7 +33,7 @@ eq("durations read as hours and minutes", [fmtDuration(45), fmtDuration(60), fmt
 const started = buildTeamsCard({
   event: "started", user: "Pavel Rabin", stationId: "Station27", stationName: "Station27",
   duration: 90, endsAt: at(19, 9), waiting: [],
-}, "https://EV Charging.example");
+}, "https://evcharging.example");
 eq("start says who and where", title(started), "Pavel Rabin started charging at Station27");
 eq("and leads with when it ends", lead(started), "Until 19:09");
 eq("start facts add the length, they do not repeat the lead", facts(started),
@@ -41,7 +41,7 @@ eq("start facts add the length, they do not repeat the lead", facts(started),
 eq("no fact repeats the lead", facts(started).some((f) => f.includes(lead(started).replace("Until ", ""))), false);
 eq("nothing repeats the title", facts(started).some((f) => /Status=/.test(f)), false);
 eq("start is informational, not alarm red", style(started), "accent");
-eq("card carries a way in", action(started).url, "https://EV Charging.example");
+eq("card carries a way in", action(started).url, "https://evcharging.example");
 eq("card asks Teams for full width", content(started).msteams.width, "Full");
 
 // ── release scores the session against what was booked ──────────────────────
@@ -105,7 +105,7 @@ eq("non-ASCII names fall back to the id", title(buildTeamsCard({
 const announce = buildTeamsCard({
   event: "announcement",
   message: "EV Charging notifications are off for some of you - open Me and press Turn on.",
-}, "https://EV Charging.example");
+}, "https://evcharging.example");
 eq("announcement is just the message", title(announce),
    "EV Charging notifications are off for some of you - open Me and press Turn on.");
 eq("announcement carries no facts", facts(announce), []);

@@ -4,10 +4,11 @@ import { GlassCard } from './ui/GlassCard';
 
 // ── Station layout on the parking floor ───────────────────────────────────
 // Adjust x/y/label to match your actual parking level -2 layout.
-// id must match the station document IDs in Firestore.
+// id must match the station document IDs in Firestore. Numbered stations are
+// matched by their number (any ID ending in 26 is 'station26').
 const STATION_LAYOUT = [
-  { id: 'Station26',            x: 68,  y: 22, label: '26' },
-  { id: 'Station27',            x: 68,  y: 40, label: '27' },
+  { id: 'station26',             x: 68,  y: 22, label: '26'     },
+  { id: 'station27',             x: 68,  y: 40, label: '27'     },
   { id: 'dudi-station',          x: 68,  y: 58, label: 'Dudi'   },
   { id: 'emanuel-station',       x: 68,  y: 74, label: 'Emanuel'},
   { id: 'shadi-station',         x: 20,  y: 40, label: 'Shadi'  },
@@ -59,6 +60,11 @@ export const MapModal = ({ isOpen, onClose, stations = [], inline = false }) => 
     statusMap[norm]  = s.status;
     userMap[s.id]    = s.user;
     userMap[norm]     = s.user;
+    const number = norm.match(/\d+$/)?.[0];
+    if (number) {
+      statusMap[`station${number}`] = s.status;
+      userMap[`station${number}`]   = s.user;
+    }
     if (s.name) {
       const nameNorm = s.name.toLowerCase().replace(/[\s-]+/g, '');
       statusMap[nameNorm] = s.status;

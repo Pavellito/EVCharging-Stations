@@ -97,7 +97,8 @@ const StationCard = ({ station, user, avgSessionMin = 60, autoStart = false, onA
   // Single source for "past its slot" — was recomputed inline in three places.
   const isOverdue = isOccupied && expectedDuration > 0 && elapsed > expectedDuration * 60;
   const isBookingStation = ["Dudi Station", "Emanuel Station", "Shadi Station", "Yaniv Braver Station"].includes(station.name?.trim());
-  const isWaitingListEnabled = ["Station26", "Station27", "Yaniv Braver Station", "Shadi Station"].includes(station.name?.trim());
+  const isWaitingListEnabled = ["Yaniv Braver Station", "Shadi Station"].includes(station.name?.trim())
+    || /2[67]$/.test(station.name?.trim() || "");  // numbered stations 26 and 27
   const meOnWaitlist = Array.isArray(waitingList) && waitingList.some(e => e.name === (user?.name || ""));
   const firstInLine  = Array.isArray(waitingList) && waitingList[0];
   const reservedHolder = firstInLine && (firstInLine.notifiedAt || firstInLine.confirmed) ? firstInLine : null;

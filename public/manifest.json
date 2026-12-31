@@ -3,9 +3,9 @@
   "name": "EV Charging Stations",
   "icons": [
     {
-      "src": "/logo.jpeg",
-      "sizes": "any",
-      "type": "image/jpeg"
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ],
   "start_url": ".",
