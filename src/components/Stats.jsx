@@ -11,6 +11,9 @@ const WINDOW_DAYS = 30;
 /** The office day. Ten bars, matching the handoff. */
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
+/** 1st, 2nd, 3rd, 4th. Ranks stop at HOURS.length (10), so 11th-13th never come up. */
+const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n] || "th"}`;
+
 const hm = (min) => `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
 const Tile = ({ label, value, good }) => (
@@ -130,6 +133,11 @@ export const Stats = ({ user, onBack }) => {
     ? busiestSorted.findIndex((b) => b.h === Number(myUsualHour)) + 1
     : 0;
   const quietest = busiestSorted[busiestSorted.length - 1];
+  const takeaway = {
+    hour:  `${String(myUsualHour).padStart(2, "0")}:00`,
+    rank:  lang === "he" ? myHourRank : ordinal(myHourRank),
+    quiet: `${String(quietest.h).padStart(2, "0")}:00`,
+  };
 
   const barClass = (n) =>
     n === 0 ? "bg-slate-100"
@@ -206,11 +214,7 @@ export const Stats = ({ user, onBack }) => {
 
             <p className="text-xs font-medium text-slate-500 leading-relaxed">
               {myUsualHour != null && myHourRank > 0
-                ? t("stats.takeaway", {
-                    hour: `${String(myUsualHour).padStart(2, "0")}:00`,
-                    rank: myHourRank,
-                    quiet: `${String(quietest.h).padStart(2, "0")}:00`,
-                  })
+                ? (myHourRank === 1 ? t("stats.takeawayTop", takeaway) : t("stats.takeaway", takeaway))
                 : t("stats.takeawayNone")}
             </p>
           </section>
